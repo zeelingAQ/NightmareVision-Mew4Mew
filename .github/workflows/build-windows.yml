@@ -7,6 +7,7 @@ on:
 env:
   HAXE_VERSION: 4.3.7
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+  LIME_HASH: 6421de16b9dfa4fb55c19f12db65d392a57585c8
 
 jobs:
   windows:
@@ -25,15 +26,27 @@ jobs:
           haxelib install hxpkg --quiet
           haxelib run hxpkg install
 
-      # 上游 CI 会从源码重编 lime，但它 vendored 的 OpenAL Soft 在 MSVC 17.14 上
-      # 会报 C3889（std::ranges::views 调用不匹配）。lime 的 fork 版本就是 8.3.1，
-      # 直接用 haxelib 上带预编译 ndll 的 8.3.1，绕开整个原生编译环节。
-      - name: Use released lime 8.3.1 (prebuilt ndll)
+      - name: Swap lime to FunkinCrew fork
         shell: pwsh
         run: |
           if (Test-Path .haxelib/lime) { Remove-Item -Recurse -Force .haxelib/lime }
-          haxelib install lime 8.3.1 --quiet
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git checkout $env:LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
           haxelib path lime
+
+      - name: Patch lime for MSVC 17.14
+        shell: pwsh
+        run: python ci/patch-lime.py .haxelib/lime/git
+
+      - name: Rebuild lime ndll
+        shell: pwsh
+        run: |
+          if (Test-Path .haxelib/lime/git/project/obj) { Remove-Item -Recurse -Force .haxelib/lime/git/project/obj }
+          if (Test-Path .haxelib/lime/git/ndll) { Remove-Item -Recurse -Force .haxelib/lime/git/ndll }
+          haxelib run lime rebuild cpp -release
 
       - name: Compile
         run: haxelib run lime build windows
