@@ -54,16 +54,14 @@ jobs:
           fi
           haxelib path hxcpp
 
-      - name: Swap lime to pinned fork
+      - name: Use released lime 8.3.1 (prebuilt ndll, 含 Android)
         run: |
           set -euo pipefail
+          haxelib undev lime || true
           rm -rf .haxelib/lime
-          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
-          git -C .haxelib/lime/git checkout $LIME_HASH
-          git -C .haxelib/lime/git submodule sync --recursive
-          git -C .haxelib/lime/git submodule update --init --recursive --force
-          haxelib dev lime .haxelib/lime/git
+          haxelib install lime 8.3.1 --quiet
           haxelib path lime
+          find "$(haxelib path lime | head -1)" -name "lime.ndll" | head
 
       - name: Lime setup android
         run: |
@@ -75,11 +73,6 @@ jobs:
           echo "SDK=$ANDROID_SDK"; echo "NDK=$ANDROID_NDK_ROOT"; echo "JAVA=$JAVA_HOME"
           haxelib run lime setup android -alias -y -nocffi -eval
 
-      - name: Rebuild lime ndll for android
-        run: |
-          set -euo pipefail
-          haxelib run lime rebuild hxcpp
-          haxelib run lime rebuild android -eval -nocolor -release
 
       - name: Build APK
         run: haxelib run lime build android -release
