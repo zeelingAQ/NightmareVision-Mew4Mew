@@ -1,0 +1,65 @@
+name: Build Android
+
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+
+env:
+  HAXE_VERSION: 4.3.7
+  HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+  LIME_HASH: 6421de16b9dfa4fb55c19f12db65d392a57585c8
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+
+      - name: Install libs (hxpkg)
+        run: |
+          set -euo pipefail
+          # .hxpkg 里有 git@github.com: 形式的依赖，CI 没有 SSH 凭据，改写成 HTTPS
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          haxelib setup ~/haxelib
+          haxelib install hxpkg --quiet
+          haxelib run hxpkg install
+
+      - name: Swap lime to pinned fork
+        run: |
+          set -euo pipefail
+          rm -rf .haxelib/lime
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git checkout $LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
+          haxelib path lime
+
+      - name: Configure Android toolchain
+        run: |
+          set -euo pipefail
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_NDK_LATEST_HOME"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME_17_X64"
+          haxelib run lime config ANDROID_SETUP true
+          echo "SDK=$ANDROID_HOME"
+          echo "NDK=$ANDROID_NDK_LATEST_HOME"
+          echo "JAVA=$JAVA_HOME_17_X64"
+
+      - name: Build APK
+        run: haxelib run lime build android -release
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NMV-Mew4Mew-Android
+          path: |
+            export/release/android/bin/app/build/outputs/apk/release/*.apk
+            export/android/*.log
