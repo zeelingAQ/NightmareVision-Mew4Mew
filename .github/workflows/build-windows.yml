@@ -39,6 +39,8 @@ jobs:
 
       - name: Patch lime for MSVC 17.14
         shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
         run: python ci/patch-lime.py .haxelib/lime/git
 
       - name: Rebuild lime ndll
