@@ -1,0 +1,45 @@
+name: Build Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  HAXE_VERSION: 4.3.7
+  HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+  LIME_HASH: 6421de16b9dfa4fb55c19f12db65d392a57585c8
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+
+      - name: Install libs (hxpkg) + rebuild lime
+        shell: pwsh
+        run: |
+          haxelib setup C:/haxelib
+          haxelib install hxpkg --quiet
+          haxelib run hxpkg install
+          if (Test-Path .haxelib/lime) { Remove-Item -Recurse -Force .haxelib/lime }
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git fetch --all --tags --prune
+          git -C .haxelib/lime/git checkout $env:LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
+          if (Test-Path .haxelib/lime/git/project/obj) { Remove-Item -Recurse -Force .haxelib/lime/git/project/obj }
+          if (Test-Path .haxelib/lime/git/ndll) { Remove-Item -Recurse -Force .haxelib/lime/git/ndll }
+          haxelib run lime rebuild cpp -release
+
+      - name: Compile
+        run: haxelib run lime build windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NMV-Mew4Mew-Windows
+          path: export/release/windows/bin
