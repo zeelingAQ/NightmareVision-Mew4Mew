@@ -34,6 +34,15 @@ jobs:
           haxelib dev lime .haxelib/lime/git
           if (Test-Path .haxelib/lime/git/project/obj) { Remove-Item -Recurse -Force .haxelib/lime/git/project/obj }
           if (Test-Path .haxelib/lime/git/ndll) { Remove-Item -Recurse -Force .haxelib/lime/git/ndll }
+          # lime 自带的 OpenAL Soft 用到 std::remove_cvref_t（C++20），
+          # 而 hxcpp 给这些原生工具库的默认标准是 C++14/17，MSVC 会直接报 C2061。
+          # 给 native-toolkit-* 文件组显式指定 cxx_standard=20。
+          Get-ChildItem .haxelib/lime/git/project/lib/*.xml | ForEach-Object {
+            $c = Get-Content -LiteralPath $_.FullName -Raw
+            $c = [regex]::Replace($c, '<files id="(native-toolkit-[a-z0-9\-]+)">', '<files id="$1" cxx_standard="20">')
+            Set-Content -LiteralPath $_.FullName -Value $c -NoNewline
+          }
+          Select-String -Path .haxelib/lime/git/project/lib/openal-files.xml -Pattern 'native-toolkit-openal' | Select-Object -First 1
           haxelib run lime rebuild cpp -release
 
       - name: Compile
