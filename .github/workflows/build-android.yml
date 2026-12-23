@@ -39,9 +39,20 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           haxelib setup ~/haxelib
           haxelib install hxpkg --quiet
-          haxelib run hxpkg install
+          haxelib run hxpkg install || true
           haxelib install format --quiet
           haxelib install hxp --quiet
+          # hxpkg 偶发装不上 hxcpp（按 SHA clone 容易 "reference is not a tree"），这里兜底
+          if ! haxelib path hxcpp >/dev/null 2>&1; then
+            echo "hxpkg 未装上 hxcpp，手动装"
+            rm -rf .haxelib/hxcpp
+            mkdir -p .haxelib/hxcpp
+            git clone https://github.com/FunkinCrew/hxcpp .haxelib/hxcpp/git
+            git -C .haxelib/hxcpp/git checkout 18204eaae3d7693ff04c224d73adc5da90512b87
+            git -C .haxelib/hxcpp/git submodule update --init --recursive
+            haxelib dev hxcpp .haxelib/hxcpp/git
+          fi
+          haxelib path hxcpp
 
       - name: Swap lime to pinned fork
         run: |
