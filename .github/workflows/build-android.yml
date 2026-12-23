@@ -82,6 +82,12 @@ jobs:
           set -euo pipefail
           haxelib run lime rebuild hxcpp
           haxelib run lime rebuild android -eval -nocolor -release
+      - name: Restore host lime ndll (runner needs it for lime CLI)
+        run: |
+          set -euo pipefail
+          ls -l .haxelib/lime/git/ndll/*/ 2>/dev/null || true
+          haxelib run lime rebuild linux -release || true
+          ls -l .haxelib/lime/git/ndll/Linux64/ || true
 
 
 
