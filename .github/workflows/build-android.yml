@@ -33,6 +33,16 @@ jobs:
         with:
           ndk-version: r27c
 
+      - name: Cache haxelib packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/haxelib
+            .haxelib/hxcpp
+          key: haxelib-${{ runner.os }}-${{ hashFiles('.hxpkg') }}-${{ env.HAXE_VERSION }}-android
+          restore-keys: |
+            haxelib-${{ runner.os }}-${{ hashFiles('.hxpkg') }}-android
+
       - name: Install libs (hxpkg)
         run: |
           set -euo pipefail
@@ -77,17 +87,44 @@ jobs:
           export ANDROID_SETUP=true
           echo "SDK=$ANDROID_SDK"; echo "NDK=$ANDROID_NDK_ROOT"; echo "JAVA=$JAVA_HOME"
           haxelib run lime setup android -alias -y -nocffi -eval
+      - name: Cache lime ndll (skip rebuild on hit)
+        id: limecache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .haxelib/lime/git/ndll
+            .hxcpp_cache
+          key: lime-android-${{ runner.os }}-${{ env.LIME_HASH }}-${{ hashFiles('ci/patch-lime.py') }}
+
       - name: Rebuild lime ndll for android
+        if: steps.limecache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
+          # 宿主 (Linux64) 的 lime.ndll 在编 android 目标后可能被清掉，
+          # 一旦没了连 `lime` 命令行都起不来，先备份
+          mkdir -p /tmp/limehost
+          cp -a .haxelib/lime/git/ndll/Linux64/. /tmp/limehost/ 2>/dev/null || true
           haxelib run lime rebuild hxcpp
           haxelib run lime rebuild android -eval -nocolor -release
-      - name: Restore host lime ndll (runner needs it for lime CLI)
+          if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
+            echo "restoring host Linux64 lime.ndll"
+            mkdir -p .haxelib/lime/git/ndll/Linux64
+            cp -a /tmp/limehost/. .haxelib/lime/git/ndll/Linux64/ 2>/dev/null || true
+          fi
+
+      - name: Ensure host lime.ndll exists
         run: |
           set -euo pipefail
-          ls -l .haxelib/lime/git/ndll/*/ 2>/dev/null || true
-          haxelib run lime rebuild linux -release || true
-          ls -l .haxelib/lime/git/ndll/Linux64/ || true
+          ls -l .haxelib/lime/git/ndll/*/ || true
+          if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
+            echo "downloading lime 8.3.1 release ndll as host fallback"
+            curl -fsSL -o /tmp/lime831.zip https://lib.haxe.org/p/lime/8.3.1/download/
+            rm -rf /tmp/lime831 && mkdir -p /tmp/lime831
+            unzip -qo /tmp/lime831.zip -d /tmp/lime831
+            mkdir -p .haxelib/lime/git/ndll/Linux64
+            cp -a /tmp/lime831/ndll/Linux64/. .haxelib/lime/git/ndll/Linux64/
+          fi
+          ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
 
 
 
