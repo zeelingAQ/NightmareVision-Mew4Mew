@@ -19,6 +19,14 @@ jobs:
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
+      - name: Cache haxelib packages
+        uses: actions/cache@v4
+        with:
+          path: C:/haxelib
+          key: haxelib-${{ runner.os }}-${{ hashFiles('.hxpkg') }}-${{ env.HAXE_VERSION }}
+          restore-keys: |
+            haxelib-${{ runner.os }}-${{ hashFiles('.hxpkg') }}-
+
       - name: Install libs (hxpkg)
         shell: pwsh
         run: |
@@ -43,7 +51,17 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python ci/patch-lime.py .haxelib/lime/git
 
+      - name: Cache lime ndll (skip 30min rebuild on hit)
+        id: limecache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .haxelib/lime/git/ndll
+            .hxcpp_cache
+          key: limecpp-${{ runner.os }}-${{ env.LIME_HASH }}-${{ hashFiles('ci/patch-lime.py') }}
+
       - name: Rebuild lime ndll
+        if: steps.limecache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           if (Test-Path .haxelib/lime/git/project/obj) { Remove-Item -Recurse -Force .haxelib/lime/git/project/obj }
