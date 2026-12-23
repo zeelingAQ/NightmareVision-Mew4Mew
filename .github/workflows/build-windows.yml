@@ -31,12 +31,9 @@ jobs:
       - name: Use released lime 8.3.1 (prebuilt ndll)
         shell: pwsh
         run: |
-          haxelib undev lime 2>$null
           if (Test-Path .haxelib/lime) { Remove-Item -Recurse -Force .haxelib/lime }
           haxelib install lime 8.3.1 --quiet
-          $p = (haxelib path lime | Select-Object -First 1)
-          Write-Host "lime path: $p"
-          Get-ChildItem -Path (Join-Path (Split-Path $p) "") -Filter "lime.ndll" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3 -ExpandProperty FullName
+          haxelib path lime
 
       - name: Compile
         run: haxelib run lime build windows
