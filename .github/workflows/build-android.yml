@@ -68,11 +68,6 @@ jobs:
       - name: Patch lime for toolchains
         run: python ci/patch-lime.py .haxelib/lime/git
 
-      - name: Rebuild lime ndll for android
-        run: |
-          set -euo pipefail
-          haxelib run lime rebuild hxcpp
-          haxelib run lime rebuild android -eval -nocolor -release
       - name: Lime setup android
         run: |
           set -euo pipefail
@@ -82,6 +77,11 @@ jobs:
           export ANDROID_SETUP=true
           echo "SDK=$ANDROID_SDK"; echo "NDK=$ANDROID_NDK_ROOT"; echo "JAVA=$JAVA_HOME"
           haxelib run lime setup android -alias -y -nocffi -eval
+      - name: Rebuild lime ndll for android
+        run: |
+          set -euo pipefail
+          haxelib run lime rebuild hxcpp
+          haxelib run lime rebuild android -eval -nocolor -release
 
 
 
