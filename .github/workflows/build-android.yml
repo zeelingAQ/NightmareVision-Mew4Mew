@@ -54,11 +54,15 @@ jobs:
           fi
           haxelib path hxcpp
 
-      - name: Use released lime 8.3.1 (prebuilt ndll, 含 Android)
+      - name: Swap lime to FunkinCrew fork
         run: |
           set -euo pipefail
           rm -rf .haxelib/lime
-          haxelib install lime 8.3.1 --quiet
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git checkout $LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
           haxelib path lime
 
       - name: Patch lime for toolchains
