@@ -29,16 +29,12 @@ jobs:
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
-      - name: Install hxcpp (pinned commit)
+      - name: Install libs (hxpkg)
         shell: pwsh
         run: |
           haxelib setup C:/haxelib
           haxelib install hxpkg --quiet
-          if (Test-Path .haxelib/hxcpp) { Remove-Item -Recurse -Force .haxelib/hxcpp }
-          git clone https://github.com/FunkinCrew/hxcpp .haxelib/hxcpp/git
-          git -C .haxelib/hxcpp/git checkout $env:HXCPP_HASH
-          git -C .haxelib/hxcpp/git submodule update --init --recursive
-          haxelib dev hxcpp .haxelib/hxcpp/git
+          haxelib run hxpkg install
 
       - name: Clone lime fork + patch
         shell: pwsh
