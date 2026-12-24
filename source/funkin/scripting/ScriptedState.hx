@@ -28,11 +28,15 @@ class ScriptedState extends MusicBeatState
 
 		#if mobile
 		// Mod scripts are written against desktop keyboard input and never add a pad
-		// themselves, so every scripted state gets a working one by default.
+		// themselves. Only mount the keys this particular screen actually reads.
 		if (virtualPad == null)
 		{
-			addVirtualPad('LEFT_FULL', 'A_B');
-			addVirtualPadCamera();
+			var layout = funkin.mobile.PadLayouts.forScript(scriptName);
+			if (layout != null)
+			{
+				addVirtualPad(layout.dpad, layout.action);
+				addVirtualPadCamera();
+			}
 		}
 		#end
 	}

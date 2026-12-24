@@ -384,6 +384,10 @@ class PlayState extends MusicBeatState
 	public var camHUD:FlxCamera;
 	#if mobile
 	public var pauseButton:PauseButton;
+	// 选人用的屏幕键（左/右 + A），选完立刻销毁，不留后台
+	private var charSelectPad:mobile.controls.MobileVirtualPad;
+	private var charSelectPadCam:FlxCamera;
+	private var charSelectMode:Bool = false;
 	#end
 	public var camGame:FlxCamera;
 	public var camOther:FlxCamera;
@@ -1979,6 +1983,10 @@ class PlayState extends MusicBeatState
 			screenDim.screenCenter();
 		}
 		
+		#if mobile
+		updateMobileInterface();
+		#end
+
 		scripts.call('onUpdatePost', arg);
 		
 		#if (android || ios)
@@ -1986,6 +1994,74 @@ class PlayState extends MusicBeatState
 		#end
 	}
 	
+	#if mobile
+	/**
+	 * 手机端界面按键的总闸：
+	 * - 暂停键只在「真的能暂停」的时候存在（选人 / 过场 / 结束 / 子状态打开时隐藏并 active=false）
+	 * - 选人界面只挂 左 / 右 / A（character select.hx 只读 LEFT / RIGHT / ENTER），选完立刻销毁
+	 * - 子状态（暂停菜单等）打开时判定区不再接收点按，避免「按到某些地方还有效果」
+	 */
+	private function updateMobileInterface():Void
+	{
+		final subOpen:Bool = (subState != null || paused);
+		final canShowPause:Bool = ClientPrefs.mobilePauseButton && canPause && !endingSong && !isDead && !subOpen;
+
+		if (pauseButton != null && (pauseButton.visible != canShowPause || pauseButton.active != canShowPause))
+		{
+			pauseButton.visible = canShowPause;
+			pauseButton.active = canShowPause;
+		}
+
+		// 选人：脚本自己把 canPause 关掉、playbackRate 冻成 0，只读 LEFT / RIGHT / ENTER
+		final selecting:Bool = (!canPause && !endingSong && !isDead && playbackRate <= 0 && !subOpen);
+
+		if (selecting != charSelectMode)
+		{
+			charSelectMode = selecting;
+
+			if (selecting)
+			{
+				if (charSelectPad == null)
+				{
+					charSelectPad = new mobile.controls.MobileVirtualPad('LEFT_RIGHT', 'A');
+					// 独立全屏相机：按钮坐标按屏幕像素算，不能塞进 camHUD（1280x720 画布）
+					charSelectPadCam = new FlxCamera();
+					charSelectPadCam.bgColor.alpha = 0;
+					FlxG.cameras.add(charSelectPadCam, false);
+					funkin.utils.FakeWindow.registerExemptCamera(charSelectPadCam);
+					charSelectPad.cameras = [charSelectPadCam];
+					add(charSelectPad);
+				}
+			}
+			else if (charSelectPad != null)
+			{
+				// 选完直接扔掉，不是 visible=false 留在后台还能被点到
+				remove(charSelectPad, true);
+				charSelectPad.destroy();
+				charSelectPad = null;
+
+				if (charSelectPadCam != null)
+				{
+					FlxG.cameras.remove(charSelectPadCam);
+					charSelectPadCam = FlxDestroyUtil.destroy(charSelectPadCam);
+				}
+			}
+		}
+
+		// 子状态（暂停菜单等）打开时，底下的判定区不该再吃点击
+		if (hitbox != null)
+		{
+			final wantHitbox:Bool = (!subOpen && !selecting);
+			if (hitbox.active != wantHitbox)
+			{
+				hitbox.active = wantHitbox;
+				hitbox.visible = false;
+				if (!wantHitbox) hitbox.forEachExists(btn -> btn.status = mobile.backend.flixel.TouchButton.NORMAL);
+			}
+		}
+	}
+	#end
+
 	public function recycleNote(queueNote:QueueNote, ?parent:Note, ?prevNote:Note):Note
 	{
 		var note:Note = notes.recycle(Note, () -> new Note());
