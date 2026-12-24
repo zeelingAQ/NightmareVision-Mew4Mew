@@ -95,6 +95,7 @@ class InterpEx extends crowplexus.hscript.Interp #if flixel implements flixel.ut
 			if (variables.exists(id))
 			{
 				setVar(id, v);
+				if (sharedFields != null && sharedFields.exists(id)) sharedFields.set(id, v);
 				return v;
 			}
 			
@@ -114,6 +115,9 @@ class InterpEx extends crowplexus.hscript.Interp #if flixel implements flixel.ut
 	override function resolve(id:String):Dynamic
 	{
 		if (locals.exists(id)) return locals.get(id).r;
+		
+		// 共享变量优先：脚本自己声明的同名变量可能已经被别的脚本改过
+		if (sharedFields != null && sharedFields.exists(id)) return sharedFields.get(id);
 		
 		if (variables.exists(id)) return variables.get(id);
 		
@@ -256,6 +260,14 @@ class InterpEx extends crowplexus.hscript.Interp #if flixel implements flixel.ut
 					expr(e);
 				}
 				
+			// 顶层变量只写进 sharedFields：模组里 `public var x` 在一个脚本声明、
+			// 另一个脚本赋值/读取（如 Cutie 的 `stupid`）时必须真的共享，
+			// 两边都用同一份数据，才不会出现「一方改了另一方看不见」的情况。
+			case EVar(name, _, init) if (depth == 0 && sharedFields != null):
+				final value = (init != null) ? expr(init) : null;
+				sharedFields.set(name, value);
+				value;
+			
 			case EFor(i, v, it, e):
 				forLoop(i, v, it, e);
 				return null;

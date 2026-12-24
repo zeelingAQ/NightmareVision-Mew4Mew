@@ -856,6 +856,10 @@ class PlayState extends MusicBeatState
 		
 		scripts.call('onCreatePost', []);
 		
+		#if (android || ios)
+		funkin.mobile.ShadowDebug.init();
+		#end
+		
 		callHUDFunc(hud -> hud.cachePopUpScore());
 		
 		super.create();
@@ -1976,6 +1980,10 @@ class PlayState extends MusicBeatState
 		}
 		
 		scripts.call('onUpdatePost', arg);
+		
+		#if (android || ios)
+		funkin.mobile.ShadowDebug.update();
+		#end
 	}
 	
 	public function recycleNote(queueNote:QueueNote, ?parent:Note, ?prevNote:Note):Note
