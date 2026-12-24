@@ -276,7 +276,8 @@ class Paths
 		final path:String = findFileWithExts('fonts/$key', ['ttf', 'otf'], null, checkMods);
 		
 		#if mobile
-		registerFontFile(path);
+		final modFontKey:Null<String> = registerModFont(path);
+		if (modFontKey != null) return modFontKey;
 		#end
 		
 		return path;
@@ -286,38 +287,48 @@ class Paths
 	static final __loadedFontPaths:Map<String, Bool> = new Map<String, Bool>();
 	
 	/**
-	 * Mod fonts are shipped as plain (non embedded) assets, so openfl can never find
-	 * them by name/path and every text falls back to a system font (serif on android).
-	 * Load the ttf ourselves and hand it to `openfl.text.Font`, registered under the
-	 * exact path `Paths.font` returns, so `TextEngine.findFont` matches it.
+	 * Mod fonts are packed as non embedded assets, which openfl can list in its manifest
+	 * but never actually load into a `Font` -> `FlxText` ended up with a broken font name
+	 * and android drew everything with the fallback serif font.
+	 *
+	 * So: read the ttf bytes ourselves, register a real `openfl.text.Font` and hand the
+	 * scripts back a fake id (`modfont/<path>`) that is not an asset, which forces
+	 * `FlxText` to use that id verbatim, and `TextEngine.findFont` then matches it
+	 * against our registered `__fontPath`.
 	 */
-	public static function registerFontFile(path:String):Void
+	static function registerModFont(path:String):Null<String>
 	{
-		if (path == null || path.length == 0 || __loadedFontPaths.exists(path)) return;
-		__loadedFontPaths[path] = true;
+		if (path == null || path.length == 0) return null;
+		if (path.indexOf('$MODS_DIRECTORY/') != 0) return null;
 		
-		if (openfl.utils.Assets.exists(path, openfl.utils.AssetType.FONT)) return;
+		final fontKey:String = 'modfont/$path';
+		
+		if (__loadedFontPaths.exists(path)) return fontKey;
+		__loadedFontPaths[path] = true;
 		
 		try
 		{
-			if (!FunkinAssets.exists(path)) return;
+			if (!FunkinAssets.exists(path)) return null;
 			
 			final bytes:haxe.io.Bytes = FunkinAssets.getBytes(path);
-			if (bytes == null || bytes.length < 64) return;
+			if (bytes == null || bytes.length < 64) return null;
 			
 			final loadedFont:openfl.text.Font = openfl.text.Font.fromBytes(bytes);
-			if (loadedFont == null) return;
+			if (loadedFont == null) return null;
 			
-			@:privateAccess loadedFont.__fontPath = path;
+			@:privateAccess loadedFont.__fontPath = fontKey;
 			#if lime_cffi
-			@:privateAccess loadedFont.__fontPathWithoutDirectory = Path.withoutDirectory(path);
+			@:privateAccess loadedFont.__fontPathWithoutDirectory = Path.withoutDirectory(fontKey);
 			#end
 			
 			openfl.text.Font.registerFont(loadedFont);
+			
+			return fontKey;
 		}
 		catch (e:Dynamic)
 		{
 			trace('[Paths] could not register font "$path": $e');
+			return null;
 		}
 	}
 	#end
