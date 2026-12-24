@@ -165,24 +165,24 @@ class MobileKeyBridge
 
 		// ① 抬起的手指，放掉它按住的键
 		for (touch in FlxG.touches.justReleased())
-			releaseTouch(touch.id);
+			releaseTouch(touch.touchPointID);
 
 		// ② 新按下的手指：一根手指只认一个按钮，一次按下只产生一次 press
 		for (touch in FlxG.touches.justStarted())
 		{
-			if (touchKeys.exists(touch.id)) continue;
+			if (touchKeys.exists(touch.touchPointID)) continue;
 
 			final hit = hitTest(pad, touch);
 			if (hit == null) continue;
 
-			touchKeys.set(touch.id, hit.key);
-			touchButtons.set(touch.id, hit.btn);
+			touchKeys.set(touch.touchPointID, hit.key);
+			touchButtons.set(touch.touchPointID, hit.btn);
 			hit.btn.status = TouchButton.PRESSED;
 
 			final code:Int = cast hit.key;
 			if (!keyTouches.exists(code))
 			{
-				keyTouches.set(code, touch.id);
+				keyTouches.set(code, touch.touchPointID);
 				held.set(code, true);
 				setKey(code, true);
 			}
