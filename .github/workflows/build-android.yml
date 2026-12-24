@@ -46,6 +46,16 @@ jobs:
           restore-keys: |
             haxelib-${{ runner.os }}-${{ hashFiles('.hxpkg') }}-android
 
+      - name: Install Linux dev deps (回退重编时编宿主 ndll 用)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libwayland-bin wayland-protocols \
+            libx11-dev libxext-dev libxi-dev libxrandr-dev libxcursor-dev libxinerama-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev libudev-dev \
+            libdbus-1-dev libgbm-dev libpipewire-0.3-dev libdrm-dev \
+            libxss-dev libxxf86vm-dev libxfixes-dev libxrender-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libxtst-dev libxmu-dev libibus-1.0-dev
+
       - name: Install libs (hxpkg)
         run: |
           set -euo pipefail
@@ -83,22 +93,26 @@ jobs:
 
       - name: Download prebuilt lime ndll (release asset)
         id: limedl
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           TAG="lime-android-${LIME_HASH:0:12}"
-          if gh release download "$TAG" -p 'lime-android-*.zip' -D /tmp/limendl 2>/dev/null; then
-            unzip -qo /tmp/limendl/lime-android-*.zip -d .haxelib/lime/git
-            if [ -f .haxelib/lime/git/ndll/Android/arm64-v8a/liblime.so ] || ls .haxelib/lime/git/ndll/Android/*.ndll >/dev/null 2>&1; then
-              echo "hit=true" >> "$GITHUB_OUTPUT"
-              ls -l .haxelib/lime/git/ndll/Android | head
-              ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
-              exit 0
-            fi
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/$TAG"
+          AID=$(curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" "$API" \
+            | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['id'] for a in d.get('assets',[]) if a['name'].startswith('lime-android-')), ''))")
+          if [ -n "$AID" ]; then
+            echo "asset=$AID"
+            curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/$AID" -o /tmp/lime-android.zip
+            unzip -qo /tmp/lime-android.zip -d .haxelib/lime/git
           fi
-          echo "预编译附件不可用，回退到本机 rebuild"
-          echo "hit=false" >> "$GITHUB_OUTPUT"
+          if [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ] && ls .haxelib/lime/git/ndll/Android/liblime*.so >/dev/null 2>&1; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            ls -l .haxelib/lime/git/ndll/Android/
+            ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
+          else
+            echo "预编译附件不可用，回退到本机 rebuild"
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Lime setup android
         run: |
