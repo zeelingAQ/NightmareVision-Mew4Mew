@@ -1,0 +1,78 @@
+name: Prebuild Lime ndll (release asset)
+
+# 一次性把 FunkinCrew/lime fork 在本仓库的精确环境里编译好，
+# 产物以 Release 附件形式发布（tag: lime-<LIME_HASH 前12位>）。
+# 之后 build-windows.yml / build-android.yml 直接下载，不再每轮重编 30 分钟。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/patch-lime.py'
+      - '.github/workflows/prebuild-lime.yml'
+
+permissions:
+  contents: write
+
+env:
+  HAXE_VERSION: 4.3.7
+  LIME_HASH: 6421de16b9dfa4fb55c19f12db65d392a57585c8
+  HXCPP_HASH: 18204eaae3d7693ff04c224d73adc5da90512b87
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+
+      - name: Install hxcpp (pinned commit)
+        shell: pwsh
+        run: |
+          haxelib setup C:/haxelib
+          haxelib install hxpkg --quiet
+          if (Test-Path .haxelib/hxcpp) { Remove-Item -Recurse -Force .haxelib/hxcpp }
+          git clone https://github.com/FunkinCrew/hxcpp .haxelib/hxcpp/git
+          git -C .haxelib/hxcpp/git checkout $env:HXCPP_HASH
+          git -C .haxelib/hxcpp/git submodule update --init --recursive
+          haxelib dev hxcpp .haxelib/hxcpp/git
+
+      - name: Clone lime fork + patch
+        shell: pwsh
+        run: |
+          if (Test-Path .haxelib/lime) { Remove-Item -Recurse -Force .haxelib/lime }
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git checkout $env:LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
+          $env:PYTHONIOENCODING = 'utf-8'
+          python ci/patch-lime.py .haxelib/lime/git
+
+      - name: Rebuild lime cpp
+        shell: pwsh
+        run: haxelib run lime rebuild cpp -release
+
+      - name: Package ndll
+        shell: pwsh
+        run: |
+          $short = $env:LIME_HASH.Substring(0,12)
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path .haxelib/lime/git/ndll/Windows64 -DestinationPath "dist/lime-windows64-$short.zip" -Force
+          Get-ChildItem dist
+
+      - name: Publish release asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $short = $env:LIME_HASH.Substring(0,12)
+          $tag = "lime-$short"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Lime ndll $short" --notes "Prebuilt FunkinCrew/lime fork ndll (Windows64), patched for MSVC 17.14, hxcpp $env:HXCPP_HASH"
+          }
+          gh release upload $tag "dist/lime-windows64-$short.zip" --clobber

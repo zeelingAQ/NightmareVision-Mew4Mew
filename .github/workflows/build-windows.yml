@@ -3,6 +3,9 @@ name: Build Windows
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/build-windows.yml'
+      - '.github/workflows/prebuild-lime.yml'
   workflow_dispatch:
 
 env:
@@ -52,17 +55,27 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python ci/patch-lime.py .haxelib/lime/git
 
-      - name: Cache lime ndll (skip 30min rebuild on hit)
-        id: limecache
-        uses: actions/cache@v4
-        with:
-          path: |
-            .haxelib/lime/git/ndll
-            .hxcpp_cache
-          key: limecpp-${{ runner.os }}-${{ env.LIME_HASH }}-${{ hashFiles('ci/patch-lime.py') }}
+      - name: Download prebuilt lime ndll
+        id: prebuilt
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $short = $env:LIME_HASH.Substring(0,12)
+          $tag = "lime-$short"
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\lime" | Out-Null
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern "lime-windows64-$short.zip" --dir "$env:RUNNER_TEMP\lime" --clobber
+          if ($LASTEXITCODE -eq 0 -and (Test-Path "$env:RUNNER_TEMP\lime\lime-windows64-$short.zip")) {
+            Expand-Archive -Path "$env:RUNNER_TEMP\lime\lime-windows64-$short.zip" -DestinationPath .haxelib/lime/git/ndll -Force
+            Write-Host "prebuilt lime ndll restored"
+            "hit=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Host "no prebuilt asset, will rebuild"
+            "hit=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
 
       - name: Rebuild lime ndll
-        if: steps.limecache.outputs.cache-hit != 'true'
+        if: steps.prebuilt.outputs.hit != 'true'
         shell: pwsh
         run: |
           if (Test-Path .haxelib/lime/git/project/obj) { Remove-Item -Recurse -Force .haxelib/lime/git/project/obj }
