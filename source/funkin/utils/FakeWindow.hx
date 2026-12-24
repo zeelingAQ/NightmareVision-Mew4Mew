@@ -193,8 +193,23 @@ class FakeWindow
 		var s = Math.min(wantW / dispW, wantH / dispH);
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
+
+		// 模组 window.hx 在桌面算出来的窗口本来就偏大（默认约屏宽 3/4，有些段落直接写满屏）。
+		// 手机上再按 1:1 保留就会「窗口化了个寂寞」，所以上限压到 0.72，四周留黑边才像窗口。
+		if (s > 0.72) s = 0.72;
 		if (s > 0.995) s = 1;
-		if (s < 0.45) s = 0.45;
+		if (s < 0.40) s = 0.40;
+
+		// 暂停/选项子状态打开时不要缩：那些菜单按全屏排的，一缩小字就挤成一团看不清
+		if (FlxG.state != null && FlxG.state.subState != null)
+		{
+			if (currentScale != 1)
+			{
+				restoreAllCameras();
+				currentScale = 1;
+			}
+			return;
+		}
 
 		final a = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 
@@ -208,8 +223,8 @@ class FakeWindow
 			return;
 		}
 
-		// ③ 位置：居中由相机 zoom 自己保证（zoom 以视口中心为锚），
-		//    这里只叠加脚本给的窗口位移，并夹在屏幕内。
+		// ③ 位置：居中由 applyToCameras 里的 x/y 偏移保证（Flixel 的 zoom 锚在视口左上角），
+		//    这里只算出脚本给的窗口位移（相对进曲时的位置），并夹在屏幕内。
 		if (!hasBase)
 		{
 			hasBase = true;
@@ -297,8 +312,13 @@ class FakeWindow
 			final newZ = st.baseZ * s;
 			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
 
-			if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
-			if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
+			// zoom 的锚点是相机视口的左上角，不是中心。视口仍按满屏算（不动 width/height），
+			// 所以把 x/y 顶到 (屏宽 - 屏宽*s)/2 上，画面才会真正居中；否则内容贴左上、
+			// 右下露出背景（用户看到的那圈灰边就是这么来的）。
+			final cx = st.baseX + (cam.width - cam.width * s) * 0.5 + ox;
+			final cy = st.baseY + (cam.height - cam.height * s) * 0.5 + oy;
+			if (Math.abs(cam.x - cx) > 0.5) cam.x = cx;
+			if (Math.abs(cam.y - cy) > 0.5) cam.y = cy;
 
 			// 窗口透明度只作用在画面上
 			final newA = st.baseA * a;

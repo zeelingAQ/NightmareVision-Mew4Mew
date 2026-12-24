@@ -111,8 +111,12 @@ class MusicBeatState extends FlxUIState
 		hitboxCam.bgColor.alpha = 0;
 		FlxG.cameras.add(hitboxCam, DefaultDrawTarget);
 
-		// hitbox 相机**不**豁免：假窗口缩放时必须跟着一起缩，否则按钮位置和缩小后的
-		// 箭头对不上（点了没反应）。虚拟键相机才豁免，保证按键始终是全屏大字。
+		// hitbox 相机必须豁免：假窗口把画面缩小后，判定区要是跟着缩，手指按屏幕上的位置
+		// 就对不上那一小块判定区（用户原话「按的位置对不上」）。判定区永远铺满全屏，
+		// 视觉上的箭头/音符仍然跟着窗口缩，等于判定比视觉宽松，手机上更好按。
+		#if (android || ios)
+		funkin.utils.FakeWindow.registerExemptCamera(hitboxCam);
+		#end
 
 		hitbox.cameras = [hitboxCam];
 		hitbox.visible = false;
