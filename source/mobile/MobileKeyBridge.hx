@@ -141,7 +141,9 @@ class MobileKeyBridge
 				continue;
 			}
 
-			final canFire:Bool = (armed.exists(code0) && armed.get(code0)) || !held.exists(code0);
+			// 必须等这一下真的松开过（armed）才允许再触发，否则按住不放会在
+			// 切换界面后继续当作新的一次按下，表现就是一按跳两格 / 按一下又退回来
+			final canFire:Bool = (armed.exists(code0) && armed.get(code0));
 			if (!canFire || (held.exists(code0) && held.get(code0))) continue;
 
 			armed.set(code0, false);

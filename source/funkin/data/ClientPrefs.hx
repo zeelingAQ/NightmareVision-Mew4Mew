@@ -54,7 +54,15 @@ class ClientPrefs
 	@saveVar public static var shaders:Bool = true;
 	// ==== Mew4Mew 还原：以下 4 项由 mod 依赖，原版引擎缺失 ====
 	@saveVar public static var shaderIntensity:String = 'Heavy'; // Off / Light / Heavy
+	#if mobile
+	// 手机上没有可移动/可缩放的窗口，窗口演出只会把画面缩成小窗、露出灰边、
+	// 把音符箭头裁出视口，所以直接当作关闭处理。
+	public static var windowEffects(get, never):Bool;
+	
+	static inline function get_windowEffects():Bool return false;
+	#else
 	@saveVar public static var windowEffects:Bool = true;       // 窗口抖动（桌面专属）
+	#end
 	@saveVar public static var noteColors:Bool = true;           // 按轨道自定义音符配色
 	@saveVar public static var scrollChanges:Bool = true;        // 谱面 boost 变速段
 	
