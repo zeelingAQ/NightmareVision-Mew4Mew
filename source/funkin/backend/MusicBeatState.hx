@@ -40,7 +40,14 @@ class MusicBeatState extends FlxUIState
 	
 	public static var instance:MusicBeatState;
 	
-	public function new() super();
+	public function new()
+	{
+		super();
+
+		#if mobile
+		mobile.MobileKeyBridge.init();
+		#end
+	}
 	
 	private var stepsToDo:Int = 0;
 	

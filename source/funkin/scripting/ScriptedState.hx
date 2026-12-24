@@ -25,5 +25,15 @@ class ScriptedState extends MusicBeatState
 		}
 		
 		scriptGroup.call('onCreate');
+
+		#if mobile
+		// Mod scripts are written against desktop keyboard input and never add a pad
+		// themselves, so every scripted state gets a working one by default.
+		if (virtualPad == null)
+		{
+			addVirtualPad('LEFT_FULL', 'A_B');
+			addVirtualPadCamera();
+		}
+		#end
 	}
 }

@@ -25,5 +25,14 @@ class ScriptedSubstate extends funkin.backend.MusicBeatSubstate
 		}
 		
 		scriptGroup.call('onCreate');
+
+		#if mobile
+		// Same reasoning as ScriptedState: desktop-style scripts need a working pad.
+		if (virtualPad == null)
+		{
+			addVirtualPad('LEFT_FULL', 'A_B');
+			addVirtualPadCamera();
+		}
+		#end
 	}
 }
