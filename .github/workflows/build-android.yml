@@ -109,6 +109,15 @@ jobs:
           export ANDROID_SETUP=true
           echo "SDK=$ANDROID_SDK"; echo "NDK=$ANDROID_NDK_ROOT"; echo "JAVA=$JAVA_HOME"
           haxelib run lime setup android -alias -y -nocffi -eval
+      - name: Ensure hxcpp tool is built
+        run: |
+          set -euo pipefail
+          HX=.haxelib/hxcpp/git/tools/hxcpp
+          if [ -d "$HX" ] && [ ! -f "$HX/hxcpp.n" ]; then
+            echo "building hxcpp command-line tool"
+            ( cd "$HX" && haxe compile.hxml )
+          fi
+          ls -l "$HX" | head
       - name: Rebuild lime ndll for android
         if: steps.limedl.outputs.hit != 'true'
         run: |

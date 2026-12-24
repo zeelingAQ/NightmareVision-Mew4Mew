@@ -83,6 +83,15 @@ jobs:
           export ANDROID_SETUP=true
           haxelib run lime setup android -alias -y -nocffi -eval
 
+      - name: Ensure hxcpp tool is built
+        run: |
+          set -euo pipefail
+          HX=.haxelib/hxcpp/git/tools/hxcpp
+          if [ -d "$HX" ] && [ ! -f "$HX/hxcpp.n" ]; then
+            echo "building hxcpp command-line tool"
+            ( cd "$HX" && haxe compile.hxml )
+          fi
+          ls -l "$HX" | head
       - name: Rebuild lime cpp (Android + host)
         run: |
           set -euo pipefail
