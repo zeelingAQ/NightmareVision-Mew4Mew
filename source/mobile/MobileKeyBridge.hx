@@ -15,6 +15,11 @@ import mobile.backend.flixel.input.TouchInputID;
  *
  * Mod content is never modified: pad presses are mirrored into the engine's own
  * key states, which is exactly where desktop scripts read from.
+ *
+ * Two rules keep a single tap from firing twice (which used to move a menu twice
+ * or jump right back out of the screen you just entered):
+ *  - a pad button only mirrors a press once it has been seen released (`armed`),
+ *  - switching state releases everything and mutes the bridge for a few frames.
  */
 class MobileKeyBridge
 {
@@ -22,6 +27,15 @@ class MobileKeyBridge
 
 	/** Key codes currently held by this bridge (so we never release a real key press). */
 	static var held:Map<Int, Bool> = new Map<Int, Bool>();
+
+	/** Pad buttons that still need to be seen released before they can fire again. */
+	static var armed:Map<Int, Bool> = new Map<Int, Bool>();
+
+	/** Frames left of the mute window used right after a state switch. */
+	static var muteFrames:Int = 0;
+
+	/** Pad instance seen last frame, so a swapped pad counts as "released". */
+	static var lastPad:Dynamic = null;
 
 	/** Which keys each pad button mirrors: both arrow-key and WASD/Z-X style scripts are covered. */
 	static final MAP:Array<{pad:TouchInputID, keys:Array<FlxKey>}> = [
@@ -41,6 +55,34 @@ class MobileKeyBridge
 		// preUpdate runs right after FlxG.inputs.update(), the same window the real
 		// keyboard uses, so justPressed / justReleased keep their one-frame length.
 		FlxG.signals.preUpdate.add(sync);
+		FlxG.signals.preStateSwitch.add(onStateSwitch);
+	}
+
+	static function onStateSwitch():Void
+	{
+		releaseAll();
+		disarmAll();
+		lastPad = null;
+		muteFrames = 3;
+	}
+
+	/** No button may fire until it has been seen released again. */
+	static function disarmAll():Void
+	{
+		for (entry in MAP)
+			armed.set(cast entry.keys[0], false);
+	}
+
+	static function releaseAll():Void
+	{
+		for (code in [for (k in held.keys()) k])
+		{
+			if (held.get(code))
+			{
+				held.set(code, false);
+				setKey(code, false);
+			}
+		}
 	}
 
 	static function getActivePad():Dynamic
@@ -61,27 +103,53 @@ class MobileKeyBridge
 
 	static function sync():Void
 	{
-		var pad:Dynamic = getActivePad();
+		if (muteFrames > 0)
+		{
+			muteFrames--;
+			releaseAll();
+			lastPad = getActivePad();
+			return;
+		}
+
+		final pad:Dynamic = getActivePad();
+
+		// A different pad (state / substate swap) never inherits a held finger.
+		if (pad != lastPad)
+		{
+			lastPad = pad;
+			releaseAll();
+			disarmAll();
+		}
 
 		for (entry in MAP)
 		{
+			final code0:Int = cast entry.keys[0];
 			var down:Bool = (pad != null) ? pad.isPressed(entry.pad) : false;
 
+			if (!down)
+			{
+				armed.set(code0, true);
+				if (held.exists(code0) && held.get(code0))
+				{
+					for (key in entry.keys)
+					{
+						final code:Int = cast key;
+						held.set(code, false);
+						setKey(code, false);
+					}
+				}
+				continue;
+			}
+
+			final canFire:Bool = (armed.exists(code0) && armed.get(code0)) || !held.exists(code0);
+			if (!canFire || (held.exists(code0) && held.get(code0))) continue;
+
+			armed.set(code0, false);
 			for (key in entry.keys)
 			{
-				var code:Int = cast key;
-				var was:Bool = held.exists(code) && held.get(code);
-
-				if (down && !was)
-				{
-					held.set(code, true);
-					setKey(code, true);
-				}
-				else if (!down && was)
-				{
-					held.set(code, false);
-					setKey(code, false);
-				}
+				final code:Int = cast key;
+				held.set(code, true);
+				setKey(code, true);
 			}
 		}
 	}
@@ -91,7 +159,7 @@ class MobileKeyBridge
 		var input:Dynamic = @:privateAccess FlxG.keys._keyListMap.get(code);
 		if (input == null) return;
 
-		if (down) input.press(); else input.release();
+		if (down) input.press() else input.release();
 	}
 }
 #end
