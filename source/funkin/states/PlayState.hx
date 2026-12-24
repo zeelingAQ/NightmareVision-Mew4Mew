@@ -36,6 +36,9 @@ import funkin.states.substates.*;
 import funkin.states.editors.*;
 import funkin.game.modchart.*;
 import funkin.game.StoryMeta;
+#if mobile
+import mobile.backend.PauseButton;
+#end
 import funkin.input.InputSystem;
 import funkin.input.InputEvent;
 import funkin.audio.SyncedFlxSoundGroup;
@@ -379,6 +382,9 @@ class PlayState extends MusicBeatState
 	public var botplayTxt:FlxText;
 	
 	public var camHUD:FlxCamera;
+	#if mobile
+	public var pauseButton:PauseButton;
+	#end
 	public var camGame:FlxCamera;
 	public var camOther:FlxCamera;
 	public var cameraSpeed:Float = 1;
@@ -771,6 +777,14 @@ class PlayState extends MusicBeatState
 		#if mobile
 		addMobileControls(false);
 	    hitbox.visible = false;
+		
+		// 手机没有 ESC，给一个可见的暂停键（点一下开暂停菜单）
+		pauseButton = new PauseButton(0, 0, () -> {
+			if (!startedCountdown || !canPause || paused || endingSong) return;
+			openSubState(new PauseSubState());
+		});
+		pauseButton.cameras = [camHUD];
+		add(pauseButton);
 		#end
 		
 		scripts.call('preNoteGeneration', []);
