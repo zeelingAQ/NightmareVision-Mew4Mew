@@ -3,6 +3,9 @@ name: Build Android
 on:
   push:
     branches: [android]
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'ci/patch-lime.py'
   workflow_dispatch:
 
 env:
