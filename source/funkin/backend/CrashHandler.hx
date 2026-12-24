@@ -71,9 +71,6 @@ class CrashHandler
 			stackMessage += '\n';
 		}
 		
-		// DIAG: 把崩溃信息落盘，方便用户回传（窗口一闪即逝时尤其有用）
-		try sys.io.File.saveContent('crash.log', fullReport) catch (e:Dynamic) {}
-
 		event.preventDefault();
 		event.stopPropagation();
 		event.stopImmediatePropagation();
@@ -81,6 +78,9 @@ class CrashHandler
 		final callstackMessage = stackMessage.trim().length == 0 ? ' N/A' : '\n$stackMessage';
 		
 		var fullReport = '$curFlxState\n\nException caught: $message\n\nCallstack:$callstackMessage';
+		
+		// DIAG: 崩溃信息落盘，方便回传（窗口一闪即逝时尤其有用）
+		try sys.io.File.saveContent('crash.log', fullReport) catch (e:Dynamic) {}
 		
 		FlxG.switchState(() -> new FallbackState(fullReport, () -> FlxG.switchState(() -> new MainMenuState())));
 	}
