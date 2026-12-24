@@ -2911,7 +2911,7 @@ class PlayState extends MusicBeatState
 		}
 	}
 	
-	public @:inheritDoc
+	@:inheritDoc
 	override public function refreshZ(?group:FlxTypedGroup<FlxBasic>)
 	{
 		group ??= stage;
