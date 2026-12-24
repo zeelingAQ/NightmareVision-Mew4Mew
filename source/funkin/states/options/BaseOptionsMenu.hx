@@ -72,6 +72,8 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		add(titleText);
 		
 		descText = new FlxText(50, 600, 1180, "", 32);
+		// 不换行的话长描述会一路画到屏幕外（手机上「文本脱出屏幕」就是这个）
+		descText.wordWrap = true;
 		descText.setFormat(Paths.DEFAULT_FONT, 32, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		descText.scrollFactor.set();
 		descText.borderSize = 2.4;
@@ -324,6 +326,28 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		holdTime = 0;
 	}
 	
+	/**
+	 * 描述文字自适应：先保证换行，再按行数把字号往下压，最多三到四行。
+	 * 之前固定 32 号不换行，长一点的说明就直接画到屏幕外面去了。
+	 */
+	function fitDescription():Void
+	{
+		if (descText == null) return;
+
+		descText.wordWrap = true;
+		descText.fieldWidth = FlxG.width - 100;
+
+		var size:Int = 32;
+		descText.size = size;
+
+		var guard:Int = 0;
+		while (descText.textField != null && descText.textField.numLines > 3 && size > 16 && guard++ < 12)
+		{
+			size -= 2;
+			descText.size = size;
+		}
+	}
+
 	function changeSelection(change:Int = 0)
 	{
 		curSelected += change;
@@ -331,8 +355,15 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		if (curSelected >= optionsArray.length) curSelected = 0;
 		
 		descText.text = optionsArray[curSelected].description;
+		fitDescription();
+
 		descText.screenCenter(Y);
 		descText.y += 270;
+		// 描述再长也不许超出屏幕底边
+		if (descText.y + descText.height > FlxG.height - 12)
+			descText.y = FlxG.height - 12 - descText.height;
+		if (descText.y < FlxG.height * 0.55)
+			descText.y = FlxG.height * 0.55;
 		
 		var bullShit:Int = 0;
 		
