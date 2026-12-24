@@ -283,7 +283,7 @@ class Paths
 	}
 	
 	#if mobile
-	static final __loadedFontPaths:Map<String, Bool> = [];
+	static final __loadedFontPaths:Map<String, Bool> = new Map<String, Bool>();
 	
 	/**
 	 * Mod fonts are shipped as plain (non embedded) assets, so openfl can never find
