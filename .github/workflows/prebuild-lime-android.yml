@@ -78,8 +78,14 @@ jobs:
       - name: Rebuild lime cpp (Android + host)
         run: |
           set -euo pipefail
-          haxelib run lime rebuild hxcpp
+          # 先编宿主 Linux64：CI 里跑 lime 命令行本身就要它
+          haxelib run lime rebuild cpp -release
+          mkdir -p /tmp/hostndll && cp -a .haxelib/lime/git/ndll/Linux64/. /tmp/hostndll/ 2>/dev/null || true
+          # 编安卓（这个目标会把宿主 ndll 清掉）
           haxelib run lime rebuild android -eval -nocolor -release
+          # 把宿主 ndll 放回来，否则附件里没有 Linux64，下游 build-android 起不来
+          mkdir -p .haxelib/lime/git/ndll/Linux64
+          cp -a /tmp/hostndll/. .haxelib/lime/git/ndll/Linux64/ 2>/dev/null || true
           ls -l .haxelib/lime/git/ndll/ || true
           # 安卓产物是 liblime-v7.so / liblime-64.so，不是 .ndll
           ls -l .haxelib/lime/git/ndll/Android/

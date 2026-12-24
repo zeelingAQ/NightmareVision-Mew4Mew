@@ -114,7 +114,8 @@ jobs:
           # 一旦没了连 `lime` 命令行都起不来，先备份
           mkdir -p /tmp/limehost
           cp -a .haxelib/lime/git/ndll/Linux64/. /tmp/limehost/ 2>/dev/null || true
-          haxelib run lime rebuild hxcpp
+          haxelib run lime rebuild cpp -release
+          mkdir -p /tmp/limehost && cp -a .haxelib/lime/git/ndll/Linux64/. /tmp/limehost/ 2>/dev/null || true
           haxelib run lime rebuild android -eval -nocolor -release
           if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
             echo "restoring host Linux64 lime.ndll"
