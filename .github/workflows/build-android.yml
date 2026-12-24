@@ -123,17 +123,20 @@ jobs:
           fi
 
       - name: Ensure host lime.ndll exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           ls -l .haxelib/lime/git/ndll/*/ || true
           if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
-            echo "downloading lime 8.3.1 release ndll as host fallback"
-            curl -fsSL -o /tmp/lime831.zip https://lib.haxe.org/p/lime/8.3.1/download/
-            rm -rf /tmp/lime831 && mkdir -p /tmp/lime831
-            unzip -qo /tmp/lime831.zip -d /tmp/lime831
-            mkdir -p .haxelib/lime/git/ndll/Linux64
-            cp -a /tmp/lime831/ndll/Linux64/. .haxelib/lime/git/ndll/Linux64/
+            # 绝对不要用 haxelib 8.3.1 的 ndll 顶：fork 的 primitive 集合不同，
+            # 会报 Primitive not found : lime@lime_bytes_write_file(2)。
+            # 预编译附件里带了 fork 编出来的 Linux64 lime.ndll，从那里取。
+            TAG="lime-android-${LIME_HASH:0:12}"
+            gh release download "$TAG" -p 'lime-android-*.zip' -D /tmp/limendl2 --clobber && \
+              unzip -qo /tmp/limendl2/lime-android-*.zip -d .haxelib/lime/git || true
           fi
+          test -f .haxelib/lime/git/ndll/Linux64/lime.ndll || { echo "缺少 fork 编译的宿主 lime.ndll"; exit 1; }
           ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
 
 

@@ -81,8 +81,9 @@ jobs:
           haxelib run lime rebuild hxcpp
           haxelib run lime rebuild android -eval -nocolor -release
           ls -l .haxelib/lime/git/ndll/ || true
-          ls -l .haxelib/lime/git/ndll/Android/*.ndll
-          ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
+          # 安卓产物是 liblime-v7.so / liblime-64.so，不是 .ndll
+          ls -l .haxelib/lime/git/ndll/Android/
+          test -f .haxelib/lime/git/ndll/Linux64/lime.ndll
 
       - name: Package ndll
         run: |
