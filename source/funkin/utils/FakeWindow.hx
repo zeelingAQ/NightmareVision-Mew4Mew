@@ -56,6 +56,10 @@ class FakeWindow
 	static var wantX:Float = 0;
 	static var wantY:Float = 0;
 
+	/** 启动时的满屏尺寸。安卓上脚本一写 window.width 画布就真的缩了，必须照这个值压回去。 */
+	static var fullW:Int = 0;
+	static var fullH:Int = 0;
+
 	/** 进曲时的窗口位置，作为「居中」的基准，之后的位移都相对它算。 */
 	static var baseX:Float = 0;
 	static var baseY:Float = 0;
@@ -68,6 +72,20 @@ class FakeWindow
 		if (Lib.current == null || Lib.current.stage == null) return;
 
 		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) savedScaleMode = FlxG.scaleMode;
+
+		// 记下「满屏」到底多大：之后一律压回这个尺寸。绝不能拿 win.display.bounds 当目标，
+		// 因为窗口被缩小后 bounds 也跟着变小，等于拿小尺寸压小尺寸，画布一直在小尺寸上。
+		final win = FlxG.stage.window;
+		if (win != null)
+		{
+			fullW = Std.int(win.width);
+			fullH = Std.int(win.height);
+		}
+		if (fullW <= 0) fullW = Std.int(FlxG.stage.stageWidth);
+		if (fullH <= 0) fullH = Std.int(FlxG.stage.stageHeight);
+
+		// 窗口外要黑，不要 flixel 默认的深灰（那就是灰边的来源）
+		FlxG.cameras.bgColor = FlxColor.BLACK;
 
 		Lib.current.stage.addEventListener(Event.ENTER_FRAME, _ -> apply());
 
@@ -102,9 +120,12 @@ class FakeWindow
 		final win = FlxG.stage.window;
 		if (win == null) return;
 
-		final bounds = win.display.bounds;
-		final w = Std.int(bounds.width > 0 ? bounds.width : win.width);
-		final h = Std.int(bounds.height > 0 ? bounds.height : win.height);
+		// 第一次进来（还没记满屏尺寸）就用当前尺寸兜底，之后一直用记录值
+		if (fullW <= 0) fullW = Std.int(win.width);
+		if (fullH <= 0) fullH = Std.int(win.height);
+
+		final w = (fullW > 0) ? fullW : Std.int(win.width);
+		final h = (fullH > 0) ? fullH : Std.int(win.height);
 		if (w <= 0 || h <= 0) return;
 
 		@:privateAccess
@@ -135,7 +156,7 @@ class FakeWindow
 		restoreAllCameras();
 	}
 
-	/** 把「想要的窗口几何」投射到内容相机上。 */
+	/** 把「想要的窗口几何」投射到相机上。 */
 	public static function apply():Void
 	{
 		if (FlxG.game == null) return;
@@ -146,12 +167,11 @@ class FakeWindow
 		final win = FlxG.stage.window;
 		if (win == null) return;
 
-		final bounds = win.display.bounds;
-		final dispW = bounds.width > 0 ? bounds.width : stage.stageWidth;
-		final dispH = bounds.height > 0 ? bounds.height : stage.stageHeight;
+		final dispW = (fullW > 0) ? fullW : Std.int(stage.stageWidth);
+		final dispH = (fullH > 0) ? fullH : Std.int(stage.stageHeight);
 		if (dispW <= 0 || dispH <= 0) return;
 
-		// ① 先读脚本这一帧想写成什么样，再立刻把真实窗口压回全屏
+		// ① 先读脚本这一帧想写成什么样，再立刻把真实窗口压回满屏
 		final rw = win.width;
 		final rh = win.height;
 		if (rw > 0 && Math.abs(rw - dispW) > 2) wantW = rw;
@@ -167,14 +187,14 @@ class FakeWindow
 		forceFullWindow();
 		forceRatioScaleMode();
 
-		// ② 缩放：以满屏为 1，手机上下限 0.5（再小就按不到了）
+		// ② 缩放：以满屏为 1。下限 0.45，再小画面和箭头都看不清了。
 		if (wantW <= 0) wantW = dispW;
 		if (wantH <= 0) wantH = dispH;
 		var s = Math.min(wantW / dispW, wantH / dispH);
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 		if (s > 0.995) s = 1;
-		if (s < 0.5) s = 0.5;
+		if (s < 0.45) s = 0.45;
 
 		final a = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 
@@ -188,7 +208,8 @@ class FakeWindow
 			return;
 		}
 
-		// ③ 位置：默认居中，再叠加脚本给的窗口位移（换算到画面坐标并夹在屏幕内）
+		// ③ 位置：居中由相机 zoom 自己保证（zoom 以视口中心为锚），
+		//    这里只叠加脚本给的窗口位移，并夹在屏幕内。
 		if (!hasBase)
 		{
 			hasBase = true;
@@ -198,14 +219,14 @@ class FakeWindow
 
 		final kx = FlxG.width / dispW;
 		final ky = FlxG.height / dispH;
-		final boxW = FlxG.width * s;
-		final boxH = FlxG.height * s;
 
-		var ox = (FlxG.width - boxW) * 0.5 + (wantX - baseX) * kx;
-		var oy = (FlxG.height - boxH) * 0.5 + (wantY - baseY) * ky;
+		var ox = (wantX - baseX) * kx;
+		var oy = (wantY - baseY) * ky;
 
-		ox = ox < 0 ? 0 : (ox > FlxG.width - boxW ? FlxG.width - boxW : ox);
-		oy = oy < 0 ? 0 : (oy > FlxG.height - boxH ? FlxG.height - boxH : oy);
+		final limX = FlxG.width * 0.5;
+		final limY = FlxG.height * 0.5;
+		ox = ox < -limX ? -limX : (ox > limX ? limX : ox);
+		oy = oy < -limY ? -limY : (oy > limY ? limY : oy);
 
 		ensureBackdrop();
 		applyToCameras(s, ox, oy, a);
@@ -214,27 +235,41 @@ class FakeWindow
 
 	static function ensureBackdrop():Void
 	{
+		// 换状态时 flixel 会把所有相机销毁，引用必须重建，否则就是在用一个死相机
+		if (backdrop != null && (!backdrop.exists || FlxG.cameras.list.indexOf(backdrop) == -1))
+			backdrop = null;
+
 		if (backdrop != null)
 		{
-			if (FlxG.cameras.list.indexOf(backdrop) == -1) FlxG.cameras.insert(backdrop, 0, false);
 			backdrop.width = FlxG.width;
 			backdrop.height = FlxG.height;
+			backdrop.x = 0;
+			backdrop.y = 0;
+			backdrop.zoom = 1;
+			backdrop.alpha = 1;
 			return;
 		}
 
 		backdrop = new FlxCamera(0, 0, FlxG.width, FlxG.height);
 		backdrop.bgColor = FlxColor.BLACK;
 		backdrop.zoom = 1;
+		backdrop.alpha = 1;
 		FlxG.cameras.insert(backdrop, 0, false);
 	}
 
+	/**
+	 * 只改 `zoom` 与 `x/y`，**不动视口大小**。
+	 * 之前同时缩了 width/height 和 zoom，等于缩两次：画面变很小、只占屏幕一角（看着像贴左上），
+	 * 周围露底色。现在视口永远满屏，内容以屏幕中心缩小，四周是黑 backdrop。
+	 */
 	static function applyToCameras(s:Float, ox:Float, oy:Float, a:Float):Void
 	{
 		final list = FlxG.cameras.list;
 
 		for (cam in list.copy())
 		{
-			if (cam == null || cam == backdrop) continue;
+			if (cam == null || !cam.exists) continue;
+			if (cam == backdrop) continue;
 			if (exempt.indexOf(cam) != -1) continue;
 
 			var st = state.get(cam);
@@ -246,38 +281,33 @@ class FakeWindow
 					baseZ: cam.zoom,
 					baseX: cam.x,
 					baseY: cam.y,
-					appliedW: cam.width,
-					appliedH: cam.height,
+					appliedW: Std.int(cam.width),
+					appliedH: Std.int(cam.height),
 					appliedZ: cam.zoom,
 					baseA: cam.alpha,
 					s: 1
 				};
 				state.set(cam, st);
+
 			}
 
-			// 模组自己可能改了 zoom / 尺寸（FNF 的 camZooming 每拍都会改），先还原成「模组想要的值」
+			// 模组自己可能改了 zoom（FNF 每拍的 camZooming 都会改），先还原成「模组想要的值」
 			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
-			if (cam.width != st.appliedW) st.baseW = cam.width / st.s;
-			if (cam.height != st.appliedH) st.baseH = cam.height / st.s;
 
 			final newZ = st.baseZ * s;
-			final newW = Math.round(st.baseW * s);
-			final newH = Math.round(st.baseH * s);
-
 			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
-			if (cam.width != newW) cam.width = newW;
-			if (cam.height != newH) cam.height = newH;
-			if (cam.x != ox) cam.x = ox;
-			if (cam.y != oy) cam.y = oy;
 
-			// 窗口透明度只作用在内容相机上，触控按键不受影响
+			if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
+			if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
+
+			// 窗口透明度只作用在画面上
 			final newA = st.baseA * a;
 			if (Math.abs(cam.alpha - newA) > 0.001) cam.alpha = newA;
 
 			st.s = s;
 			st.appliedZ = newZ;
-			st.appliedW = newW;
-			st.appliedH = newH;
+			st.appliedW = Std.int(cam.width);
+			st.appliedH = Std.int(cam.height);
 		}
 	}
 
@@ -290,16 +320,17 @@ class FakeWindow
 			final st = state.get(cam);
 			if (cam == null || st == null) continue;
 
+			// 已经不在相机列表里的（换状态时被销毁的）绝对不能再碰，碰了就是闪退
+			if (!cam.exists || FlxG.cameras.list.indexOf(cam) == -1) continue;
+
 			cam.zoom = st.baseZ;
-			cam.width = Math.round(st.baseW);
-			cam.height = Math.round(st.baseH);
 			cam.x = st.baseX;
 			cam.y = st.baseY;
 			cam.alpha = st.baseA;
 		}
 
 		state.clear();
-		exempt = exempt.filter(cam -> cam != null && FlxG.cameras.list.indexOf(cam) != -1);
+		exempt = exempt.filter(cam -> cam != null && cam.exists && FlxG.cameras.list.indexOf(cam) != -1);
 	}
 }
 
