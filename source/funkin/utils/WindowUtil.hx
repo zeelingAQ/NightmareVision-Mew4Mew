@@ -35,14 +35,30 @@ class WindowUtil
 	 */
 	public static var windowWidth(get, never):Int;
 	
-	static inline function get_windowWidth():Int return FlxG.stage.window.width;
+	static inline function get_windowWidth():Int
+	{
+		#if (android || ios)
+		final w = FlxG.stage.window.width;
+		return w > 0 ? w : Std.int(FlxG.stage.window.display.bounds.width);
+		#else
+		return FlxG.stage.window.width;
+		#end
+	}
 	
 	/**
 	 * The current window height in pixels.
 	 */
 	public static var windowHeight(get, never):Int;
 	
-	static inline function get_windowHeight():Int return FlxG.stage.window.height;
+	static inline function get_windowHeight():Int
+	{
+		#if (android || ios)
+		final h = FlxG.stage.window.height;
+		return h > 0 ? h : Std.int(FlxG.stage.window.display.bounds.height);
+		#else
+		return FlxG.stage.window.height;
+		#end
+	}
 	
 	/**
 	 * The current `x` position of the window on the screen.
@@ -90,12 +106,24 @@ class WindowUtil
 	 */
 	public static var opacity(get, set):Float;
 	
-	static inline function get_opacity():Float return FlxG.stage.window.opacity;
+	static inline function get_opacity():Float
+	{
+		#if (android || ios)
+		return FakeWindow.alpha;
+		#else
+		return FlxG.stage.window.opacity;
+		#end
+	}
 	
 	static inline function set_opacity(value:Float):Float
 	{
+		#if (android || ios)
+		// 安卓没有窗口透明度，记到假窗口上
+		return FakeWindow.alpha = value;
+		#else
 		FlxG.stage.window.opacity = value;
 		return value;
+		#end
 	}
 	
 	/**
@@ -120,8 +148,12 @@ class WindowUtil
 	
 	static inline function set_maximized(value:Bool):Bool
 	{
+		#if (android || ios)
+		return false;
+		#else
 		FlxG.stage.window.maximized = value;
 		return value;
+		#end
 	}
 	
 	/**
@@ -178,8 +210,18 @@ class WindowUtil
 	 */
 	public static inline function setWindowPosition(x:Int, y:Int)
 	{
+		#if (android || ios)
+		// 安卓不能移动真窗口，写进 lime 的缓存字段，交给 FakeWindow 投射到画面
+		@:privateAccess
+		{
+			FlxG.stage.window.__x = x;
+			FlxG.stage.window.__y = y;
+		}
+		FakeWindow.apply();
+		#else
 		FlxG.stage.window.x = x;
 		FlxG.stage.window.y = y;
+		#end
 	}
 	
 	/**
@@ -293,6 +335,10 @@ class WindowUtil
 	 */
 	public static function resetWindow()
 	{
+		#if (android || ios)
+		FakeWindow.reset();
+		return;
+		#else
 		final window = lime.app.Application.current.window;
 		
 		if (window == null) return;
@@ -311,6 +357,7 @@ class WindowUtil
 		}
 		
 		centerWindow();
+	#end
 	}
 	
 	/**
@@ -326,4 +373,15 @@ class WindowUtil
 		
 		FlxG.stage.window.setIcon(Image.fromBytes(FunkinAssets.getBytes(path)));
 	}
+
+	#if (android || ios)
+	// 类一被用到就挂上每帧投射（脚本 import WindowUtil 时即生效）
+	static var __fakeWindowInit:Bool = initFakeWindow();
+	
+	static function initFakeWindow():Bool
+	{
+		FakeWindow.init();
+		return true;
+	}
+	#end
 }
