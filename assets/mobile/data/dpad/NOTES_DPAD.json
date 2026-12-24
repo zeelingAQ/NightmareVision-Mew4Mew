@@ -1,0 +1,8 @@
+{
+	"buttons": [
+		{ "name": "buttonUp", "x": 105, "y": 345, "anchorX": "left", "anchorY": "bottom", "graphic": "up", "color": "0x00FF00", "ids": ["NOTE_UP"] },
+		{ "name": "buttonLeft", "x": 0, "y": 243, "anchorX": "left", "anchorY": "bottom", "graphic": "left", "color": "0xFF00FF", "ids": ["NOTE_LEFT"] },
+		{ "name": "buttonRight", "x": 207, "y": 243, "anchorX": "left", "anchorY": "bottom", "graphic": "right", "color": "0xFF0000", "ids": ["NOTE_RIGHT"] },
+		{ "name": "buttonDown", "x": 105, "y": 135, "anchorX": "left", "anchorY": "bottom", "graphic": "down", "color": "0x00FFFF", "ids": ["NOTE_DOWN"] }
+	]
+}

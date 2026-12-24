@@ -1,0 +1,34 @@
+package funkin.states.options;
+
+import flixel.FlxG;
+
+/**
+ * 手机端设置：之前引擎没有这个页面，导致手机上没法调游戏内按键
+ * （hitbox / 十字键 / 暂停键都只能在代码里写死）。
+ */
+class MobileOptionsSubState extends BaseOptionsMenu
+{
+	public function new()
+	{
+		title = 'Mobile Settings';
+		rpcTitle = 'Mobile Settings Menu'; // for Discord Rich Presence
+
+		var option:Option = new Option('In-Game Buttons', // Name
+			'Which touch controls to show while playing.\nHitbox = 4 lanes (piano style), D-Pad = arrows, Both = both.', // Description
+			'mobileControlMode', // Save data variable name
+			STRING, // Variable type
+			'Hitbox', // Default value
+			['Hitbox', 'D-Pad', 'Both']); // Options
+		addOption(option);
+
+		var option:Option = new Option('Invisible Hitbox',
+			"If checked, the hitbox will become invisible.", 'invisibleHitbox', BOOL, false);
+		addOption(option);
+
+		var option:Option = new Option('Pause Button',
+			"Show a pause button in the top-right corner while playing.", 'mobilePauseButton', BOOL, true);
+		addOption(option);
+
+		super();
+	}
+}

@@ -775,16 +775,29 @@ class PlayState extends MusicBeatState
 		initAllScriptsInDirectory('songs/${Paths.sanitize(SONG.song)}/scripts/');
 		
 		#if mobile
-		addMobileControls(false);
-	    hitbox.visible = false;
-		
+		// 手机端按键可在 Options > Mobile Settings 里切换（Hitbox / 十字键 / 两个都要）
+		final ctrlMode:String = ClientPrefs.mobileControlMode;
+		final useHitbox:Bool = (ctrlMode == 'Hitbox' || ctrlMode == 'Both' || ctrlMode == null);
+		final useDpad:Bool = (ctrlMode == 'D-Pad' || ctrlMode == 'Both');
+
+		if (useHitbox || !useDpad)
+		{
+			addMobileControls(false);
+			hitbox.visible = false;
+		}
+
+		if (useDpad) addVirtualPad('NOTES_DPAD', 'A_B');
+
 		// 手机没有 ESC，给一个可见的暂停键（点一下开暂停菜单）
-		pauseButton = new PauseButton(0, 0, () -> {
-			if (!startedCountdown || !canPause || paused || endingSong) return;
-			openSubState(new PauseSubState());
-		});
-		pauseButton.cameras = [camHUD];
-		add(pauseButton);
+		if (ClientPrefs.mobilePauseButton)
+		{
+			pauseButton = new PauseButton(0, 0, () -> {
+				if (!startedCountdown || !canPause || paused || endingSong) return;
+				openSubState(new PauseSubState());
+			});
+			pauseButton.cameras = [camHUD];
+			add(pauseButton);
+		}
 		#end
 		
 		scripts.call('preNoteGeneration', []);
@@ -1027,7 +1040,7 @@ class PlayState extends MusicBeatState
 		inCutscene = false;
 		
 		#if mobile
-		hitbox.visible = true;
+		if (hitbox != null) hitbox.visible = true;
 		#end
 		
 		final ret:Dynamic = scripts.call('onStartCountdown', []);
@@ -2622,7 +2635,7 @@ class PlayState extends MusicBeatState
 		updateTime = false;
 		
 		#if mobile
-		hitbox.visible = false;
+		if (hitbox != null) hitbox.visible = false;
 		#end
 		
 		deathCounter = 0;

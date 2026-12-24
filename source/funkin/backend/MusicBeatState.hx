@@ -80,6 +80,10 @@ class MusicBeatState extends FlxUIState
 			virtualPadCam.bgColor.alpha = 0;
 			FlxG.cameras.add(virtualPadCam, DefaultDrawTarget);
 			
+			#if (android || ios)
+			funkin.utils.FakeWindow.registerExemptCamera(virtualPadCam);
+			#end
+			
 			virtualPad.cameras = [virtualPadCam];
 		}
 	}
@@ -106,6 +110,10 @@ class MusicBeatState extends FlxUIState
 		hitboxCam = new FlxCamera();
 		hitboxCam.bgColor.alpha = 0;
 		FlxG.cameras.add(hitboxCam, DefaultDrawTarget);
+
+		#if (android || ios)
+		funkin.utils.FakeWindow.registerExemptCamera(hitboxCam);
+		#end
 
 		hitbox.cameras = [hitboxCam];
 		hitbox.visible = false;

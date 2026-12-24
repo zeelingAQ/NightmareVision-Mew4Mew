@@ -65,6 +65,11 @@ class PauseButton extends FlxSprite
 		FlxG.cameras.add(buttonCamera, false);
 		this.cameras = [buttonCamera];
 
+		#if (android || ios)
+		// 假窗口缩小时，暂停键所在的相机要 exempt，否则键会跟着缩到按不到
+		funkin.utils.FakeWindow.registerExemptCamera(buttonCamera);
+		#end
+
 		FlxG.signals.postUpdate.add(globalUpdate);
 		#else
 		trace('PauseButton only Avaliable for Mobile Targets!');

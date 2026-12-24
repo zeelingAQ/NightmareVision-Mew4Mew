@@ -98,6 +98,8 @@ class ClientPrefs
 	
 	#if mobile
 	@saveVar public static var invisibleHitbox:Bool = false;
+	@saveVar public static var mobileControlMode:String = 'Hitbox'; // Hitbox / D-Pad / Both
+	@saveVar public static var mobilePauseButton:Bool = true;
 	#end
 	
 	@saveVar public static var opponentStrums:Bool = true;

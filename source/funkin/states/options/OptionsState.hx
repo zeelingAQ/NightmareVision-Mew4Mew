@@ -15,6 +15,9 @@ class OptionsState extends MusicBeatState
 	var options:Array<String> = [
 		'Notes',
 		'Controls',
+		#if mobile
+		'Mobile',
+		#end
 		'Adjust Delay and Combo',
 		'Graphics',
 		'Visuals and UI',
@@ -36,6 +39,10 @@ class OptionsState extends MusicBeatState
 				openSubState(new funkin.states.options.NoteSettingsSubState());
 			case 'Controls':
 				openSubState(new funkin.states.options.ControlsSubState());
+			#if mobile
+			case 'Mobile':
+				openSubState(new funkin.states.options.MobileOptionsSubState());
+			#end
 			case 'Graphics':
 				openSubState(new funkin.states.options.GraphicsSettingsSubState());
 			case 'Visuals and UI':
