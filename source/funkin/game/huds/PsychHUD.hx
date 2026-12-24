@@ -141,7 +141,7 @@ class PsychHUD extends BaseHUD
 		}
 	}
 	
-	override function onSongStart()
+	override public function onSongStart()
 	{
 		FlxTween.tween(timeBar, {alpha: 1}, 0.5, {ease: FlxEase.circOut});
 		FlxTween.tween(timeTxt, {alpha: 1}, 0.5, {ease: FlxEase.circOut});

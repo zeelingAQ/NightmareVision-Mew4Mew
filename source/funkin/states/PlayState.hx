@@ -299,7 +299,7 @@ class PlayState extends MusicBeatState
 	}
 	
 	// i dont understand the need to change the ids tbh
-	function getFieldFromID(id:Int):Null<PlayField>
+	public function getFieldFromID(id:Int):Null<PlayField>
 	{
 		for (i in playFields?.members)
 			if (i.ID == id) return i;
@@ -1582,7 +1582,7 @@ class PlayState extends MusicBeatState
 		return 0;
 	}
 	
-	override function openSubState(SubState:FlxSubState):Void
+	override public function openSubState(SubState:FlxSubState):Void
 	{
 		if (paused)
 		{
@@ -2137,7 +2137,7 @@ class PlayState extends MusicBeatState
 		}
 	}
 	
-	function changeCharacter(name:String, charType:Int):Void
+	public function changeCharacter(name:String, charType:Int):Void
 	{
 		switch (charType)
 		{
@@ -2550,7 +2550,7 @@ class PlayState extends MusicBeatState
 	 * 'Snaps the camera to a position.'
 	 * @param lockPosition 'if true, locks the camera position after snapping.'
 	 */
-	function snapCamToPos(x:Float = 0, y:Float = 0, lockPosition:Bool = false):Void
+	public function snapCamToPos(x:Float = 0, y:Float = 0, lockPosition:Bool = false):Void
 	{
 		camFollow.setPosition(x, y);
 		FlxG.camera.snapToTarget();
@@ -2911,8 +2911,8 @@ class PlayState extends MusicBeatState
 		}
 	}
 	
-	@:inheritDoc
-	override function refreshZ(?group:FlxTypedGroup<FlxBasic>)
+	public @:inheritDoc
+	override public function refreshZ(?group:FlxTypedGroup<FlxBasic>)
 	{
 		group ??= stage;
 		group.sort(SortUtil.sortByZ, flixel.util.FlxSort.ASCENDING);

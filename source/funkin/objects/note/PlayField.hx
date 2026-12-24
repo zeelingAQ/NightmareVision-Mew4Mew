@@ -450,7 +450,7 @@ class PlayField extends FlxTypedContainer<StrumNote>
 		if (!note.isSustainNote) disposeNote(note);
 	}
 	
-	function noteMiss(note:Note, field:PlayField):Void
+	public function noteMiss(note:Note, field:PlayField):Void
 	{
 		final susMult:Float = (note.isSustainNote ? 1 / PlayState.instance.holdSubdivisions : 1);
 		

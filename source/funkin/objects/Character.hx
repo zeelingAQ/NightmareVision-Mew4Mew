@@ -362,7 +362,7 @@ class Character extends Bopper
 		super.playAnim(animToPlay, isForced, isReversed, frame);
 	}
 	
-	override function onBeatHit(beat:Int)
+	override public function onBeatHit(beat:Int)
 	{
 		if (stunned || getAnimName().startsWith('sing') || holding) return;
 		super.onBeatHit(beat);
