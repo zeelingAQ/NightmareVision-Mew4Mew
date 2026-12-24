@@ -29,6 +29,11 @@ class MobileOptionsSubState extends BaseOptionsMenu
 			"Show a pause button in the top-right corner while playing.", 'mobilePauseButton', BOOL, true);
 		addOption(option);
 
+		var option:Option = new Option('Shader Level',
+			"How many full-screen shaders may stack on one camera.\nEvery extra shader is a full-screen pass - phone GPUs drop to a slideshow with 3-4 of them.\n0 = off, 1 = one (default), 2 = two, 3 = no limit (desktop look).",
+			'mobileShaderLimit', INT, 1);
+		addOption(option);
+
 		super();
 	}
 }

@@ -157,7 +157,15 @@ class FlxMacro
 						expr: macro
 						{
 							if (shader == null) return;
-							
+
+							// 手机上每个 shader 都是一次整屏采样 pass，模组常在同一个相机上叠三四个，
+							// 实测 100 帧掉到 4 帧。这里按预算丢弃多余的（只影响观感，不影响逻辑）。
+							if (!funkin.utils.ShaderBudget.canAdd(filters))
+							{
+								funkin.utils.ShaderBudget.noteSkipped(Std.string(shader));
+								return;
+							}
+
 							var filter = new openfl.filters.ShaderFilter(shader);
 							filters ??= [];
 							filters.push(filter);
