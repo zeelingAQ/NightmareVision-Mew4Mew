@@ -273,8 +273,54 @@ class Paths
 	 */
 	public static inline function font(key:String, checkMods:Bool = true):String
 	{
-		return findFileWithExts('fonts/$key', ['ttf', 'otf'], null, checkMods);
+		final path:String = findFileWithExts('fonts/$key', ['ttf', 'otf'], null, checkMods);
+		
+		#if mobile
+		registerFontFile(path);
+		#end
+		
+		return path;
 	}
+	
+	#if mobile
+	static final __loadedFontPaths:Map<String, Bool> = [];
+	
+	/**
+	 * Mod fonts are shipped as plain (non embedded) assets, so openfl can never find
+	 * them by name/path and every text falls back to a system font (serif on android).
+	 * Load the ttf ourselves and hand it to `openfl.text.Font`, registered under the
+	 * exact path `Paths.font` returns, so `TextEngine.findFont` matches it.
+	 */
+	public static function registerFontFile(path:String):Void
+	{
+		if (path == null || path.length == 0 || __loadedFontPaths.exists(path)) return;
+		__loadedFontPaths[path] = true;
+		
+		if (openfl.utils.Assets.exists(path, openfl.utils.AssetType.FONT)) return;
+		
+		try
+		{
+			if (!FunkinAssets.exists(path)) return;
+			
+			final bytes:haxe.io.Bytes = FunkinAssets.getBytes(path);
+			if (bytes == null || bytes.length < 64) return;
+			
+			final loadedFont:openfl.text.Font = openfl.text.Font.fromBytes(bytes);
+			if (loadedFont == null) return;
+			
+			@:privateAccess loadedFont.__fontPath = path;
+			#if lime_cffi
+			@:privateAccess loadedFont.__fontPathWithoutDirectory = Path.withoutDirectory(path);
+			#end
+			
+			openfl.text.Font.registerFont(loadedFont);
+		}
+		catch (e:Dynamic)
+		{
+			trace('[Paths] could not register font "$path": $e');
+		}
+	}
+	#end
 	
 	public static function findFileWithExts(key:String, exts:Array<String>, ?parentFolder:String, checkMods:Bool = true):String
 	{
