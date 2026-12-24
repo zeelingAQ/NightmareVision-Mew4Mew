@@ -3,6 +3,9 @@ package funkin.utils;
 #if (android || ios)
 import flixel.FlxCamera;
 import flixel.FlxG;
+import flixel.system.scaleModes.BaseScaleMode;
+
+import funkin.backend.FunkinRatioScaleMode;
 import flixel.util.FlxColor;
 import openfl.Lib;
 import openfl.events.Event;
@@ -43,11 +46,16 @@ class FakeWindow
 	/** 上一帧生效的缩放。 */
 	static var currentScale:Float = 1;
 
+	/** 引擎启动时用的比例模式，模组改掉 scaleMode 后用它还原。 */
+	static var savedScaleMode:BaseScaleMode = null;
+
 	public static function init():Void
 	{
 		if (inited) return;
 		inited = true;
 		if (Lib.current == null || Lib.current.stage == null) return;
+
+		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) savedScaleMode = FlxG.scaleMode;
 
 		Lib.current.stage.addEventListener(Event.ENTER_FRAME, _ -> apply());
 
@@ -62,11 +70,24 @@ class FakeWindow
 		exempt.push(cam);
 	}
 
+	/**
+	 * 模组的 `window.hx` 会把 scaleMode 换成 PixelPerfectScaleMode：那会把整块画布
+	 * 缩成一个整数倍的小方块，画布外面露出系统底色（灰边），HUD 相机也会被裁掉
+	 * （箭头看不见）。手机上始终用引擎自己的比例模式。
+	 */
+	static function forceRatioScaleMode():Void
+	{
+		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) return;
+		FlxG.scaleMode = (savedScaleMode != null) ? savedScaleMode : new FunkinRatioScaleMode();
+	}
+
 	/** 还原成铺满屏幕（等价于桌面端窗口回到初始大小）。 */
 	public static function reset():Void
 	{
 		alpha = 1;
 		currentScale = 1;
+
+		forceRatioScaleMode();
 
 		if (FlxG.game != null) FlxG.game.alpha = 1;
 
@@ -105,9 +126,14 @@ class FakeWindow
 		final w = win.width > 0 ? win.width : dispW;
 		final h = win.height > 0 ? win.height : dispH;
 
+		forceRatioScaleMode();
+
 		var s = Math.min(w / dispW, h / dispH);
 		if (s > 1) s = 1;
 		if (s > 0.995) s = 1;
+
+		// 手机上窗口缩得再小，音符和判定区就按不到了；0.8 是还能连按的下限
+		if (s < 0.8) s = 0.8;
 
 		FlxG.game.alpha = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 
