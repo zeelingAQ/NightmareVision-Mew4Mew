@@ -7,6 +7,7 @@ import flixel.input.keyboard.FlxKey;
 import funkin.backend.MusicBeatState;
 import funkin.backend.MusicBeatSubstate;
 import mobile.backend.flixel.input.TouchInputID;
+import mobile.backend.MobileUtil;
 
 /**
  * Bridges the on-screen virtual pad to `FlxG.keys`, so that mod scripts written
@@ -38,13 +39,15 @@ class MobileKeyBridge
 	static var lastPad:Dynamic = null;
 
 	/** Which keys each pad button mirrors: both arrow-key and WASD/Z-X style scripts are covered. */
+	// 一个按钮只镜像一个按键。以前为了让 WASD / Z-X 的脚本也能用，一个按钮镜像了
+	// 两三个键，结果脚本里「if A ... ; if B ...」两段都成立，点一下菜单就走两格。
 	static final MAP:Array<{pad:TouchInputID, keys:Array<FlxKey>}> = [
-		{pad: TouchInputID.LEFT,  keys: [FlxKey.LEFT, FlxKey.A]},
-		{pad: TouchInputID.RIGHT, keys: [FlxKey.RIGHT, FlxKey.D]},
-		{pad: TouchInputID.UP,    keys: [FlxKey.UP, FlxKey.W]},
-		{pad: TouchInputID.DOWN,  keys: [FlxKey.DOWN, FlxKey.S]},
-		{pad: TouchInputID.A,     keys: [FlxKey.ENTER, FlxKey.Z, FlxKey.SPACE]},
-		{pad: TouchInputID.B,     keys: [FlxKey.ESCAPE, FlxKey.BACKSPACE, FlxKey.X]}
+		{pad: TouchInputID.LEFT,  keys: [FlxKey.LEFT]},
+		{pad: TouchInputID.RIGHT, keys: [FlxKey.RIGHT]},
+		{pad: TouchInputID.UP,    keys: [FlxKey.UP]},
+		{pad: TouchInputID.DOWN,  keys: [FlxKey.DOWN]},
+		{pad: TouchInputID.A,     keys: [FlxKey.ENTER]},
+		{pad: TouchInputID.B,     keys: [FlxKey.ESCAPE]}
 	];
 
 	public static function init():Void
@@ -103,6 +106,12 @@ class MobileKeyBridge
 
 	static function sync():Void
 	{
+		// MobileUtil.updateInputMethod 看到 `FlxG.keys.justPressed.ANY` 就把输入方式判成
+		// 键盘，随后 `setControlsState` 会把整套虚拟键隐藏起来——而我们正好在往
+		// FlxG.keys 里镜像按键，于是「点一下就整片消失」。这里每帧压回触屏。
+		@:privateAccess
+		MobileUtil.isTouchActive = true;
+
 		if (muteFrames > 0)
 		{
 			muteFrames--;
