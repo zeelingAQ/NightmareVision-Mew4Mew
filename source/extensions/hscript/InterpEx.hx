@@ -260,11 +260,11 @@ class InterpEx extends crowplexus.hscript.Interp #if flixel implements flixel.ut
 					expr(e);
 				}
 				
-			// 顶层变量只写进 sharedFields：模组里 `public var x` 在一个脚本声明、
-			// 另一个脚本赋值/读取（如 Cutie 的 `stupid`）时必须真的共享，
-			// 两边都用同一份数据，才不会出现「一方改了另一方看不见」的情况。
-			case EVar(name, _, init) if (depth == 0 && sharedFields != null):
-				final value = (init != null) ? expr(init) : null;
+			// 顶层变量同时登记到 sharedFields：模组里 `public var x` 在一个脚本声明、
+			// 另一个脚本赋值/读取（如 Cutie 的 `stupid`）时必须真的共享。
+			case EVar(name, _, _) if (depth == 0 && sharedFields != null):
+				super.expr(e);
+				final value:Dynamic = variables.get(name);
 				sharedFields.set(name, value);
 				value;
 			
