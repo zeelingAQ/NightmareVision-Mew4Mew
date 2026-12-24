@@ -164,7 +164,16 @@ class MobileVirtualPad extends TouchInputManager
 		button.scrollFactor.set();
 		button.color = Color;
 		button.alpha = 0.5;
-		button.active = MobileUtil.isTouchActive;
+
+		// 音符键（NOTE_*）必须保留原生输入，否则打不了歌；
+		// 菜单键（方向/A/B）只当贴图，输入统一由 MobileKeyBridge 按触摸点算，
+		// 否则一次点击会被「按钮自身 + 键盘镜像」两套输入各算一次（按一下跳好几个）。
+		var notePad:Bool = (IDs.length > 0);
+		for (id in IDs)
+			if (id != TouchInputID.NOTE_UP && id != TouchInputID.NOTE_DOWN && id != TouchInputID.NOTE_LEFT && id != TouchInputID.NOTE_RIGHT)
+				notePad = false;
+
+		button.active = notePad ? MobileUtil.isTouchActive : false;
 		button.visible = MobileUtil.isTouchActive;
 		
 		#if FLX_DEBUG button.ignoreDrawDebug = true; #end

@@ -71,8 +71,10 @@ class MobileUtil {
 			{
 				for (btn in buttons) 
 				{
-					btn.active = isTouchActive;
+					// 只跟随可见性；active 由 MobileVirtualPad 决定
+					// （菜单键恒 false，输入走 MobileKeyBridge；音符键正常跟随）
 					btn.visible = isTouchActive;
+					if (btn.active) btn.active = isTouchActive;
 				}
 			}
 		}

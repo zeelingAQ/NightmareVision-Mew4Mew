@@ -3,70 +3,54 @@ package mobile;
 #if mobile
 import flixel.FlxG;
 import flixel.input.keyboard.FlxKey;
+import flixel.input.touch.FlxTouch;
 
 import funkin.backend.MusicBeatState;
 import funkin.backend.MusicBeatSubstate;
-import mobile.backend.flixel.input.TouchInputID;
 import mobile.backend.MobileUtil;
+import mobile.backend.flixel.TouchButton;
+import mobile.backend.flixel.input.TouchInputID;
 
 /**
- * Bridges the on-screen virtual pad to `FlxG.keys`, so that mod scripts written
- * for desktop input (`FlxG.keys.justPressed.LEFT`, `justPressed.ENTER`, ...)
- * also respond to touch on mobile.
+ * 把屏幕按键喂给 `FlxG.keys`，让桌面写法的模组脚本（`FlxG.keys.justPressed.LEFT`）也能用。
  *
- * Mod content is never modified: pad presses are mirrored into the engine's own
- * key states, which is exactly where desktop scripts read from.
+ * 这一版是重写过的：**不再读 TouchButton 自己的输入状态**，只拿按钮的矩形做命中测试，
+ * 自己按「一根手指 -> 一个键」来发 press / release。
  *
- * Two rules keep a single tap from firing twice (which used to move a menu twice
- * or jump right back out of the screen you just entered):
- *  - a pad button only mirrors a press once it has been seen released (`armed`),
- *  - switching state releases everything and mutes the bridge for a few frames.
+ * 为什么必须这样：TouchButton 自己响应触摸会把按下写进 `Controls`，我们再把同一根手指
+ * 镜像成 `FlxG.keys`，等于一次点击被两套输入系统各消费一次；再叠加 `MobileUtil`
+ * 因为看到 `FlxG.keys.justPressed` 就把输入方式判成键盘、把按钮 `active=false` 藏起来，
+ * 手指还按着时按钮又被显示回来 -> 又是一次新的 justPressed。表现就是「按一下跳好几个」。
+ *
+ * 所以现在：按钮只当贴图（菜单键 active 恒为 false），输入完全由这里按触摸点算，
+ * 一根手指在一次按下期间只会产生一次 press。
  */
 class MobileKeyBridge
 {
 	static var inited:Bool = false;
 
-	/** Key codes currently held by this bridge (so we never release a real key press). */
+	/** 这桥当前按住的键（避免误放真实键盘的按键）。 */
 	static var held:Map<Int, Bool> = new Map<Int, Bool>();
 
-	/** Pad buttons that still need to be seen released before they can fire again. */
-	static var armed:Map<Int, Bool> = new Map<Int, Bool>();
+	/** 手指 id -> 它按住的键。 */
+	static var touchKeys:Map<Int, FlxKey> = new Map<Int, FlxKey>();
 
-	/** Frames left of the mute window used right after a state switch. */
+	/** 键 -> 按住它的手指 id（同一个键只认第一根手指）。 */
+	static var keyTouches:Map<Int, Int> = new Map<Int, Int>();
+
+	/** 手指 id -> 被按下的按钮（只用于视觉反馈）。 */
+	static var touchButtons:Map<Int, TouchButton> = new Map<Int, TouchButton>();
+
+	/** 切状态后的静音帧数，避免「进场的那一下」被当成新输入。 */
 	static var muteFrames:Int = 0;
-
-	/** Last time (seconds) each key was fired by the bridge, for the tap cooldown. */
-	static var lastFire:Map<Int, Float> = new Map<Int, Float>();
-
-	/**
-	 * 同一次真实点击在 Android 上可能被触摸系统连报两帧（同样的还有 mouse 与 touch
-	 * 事件各来一遍），只靠 armed 挡不住相邻帧的两个 justPressed。这里给每个键加
-	 * 一道 120ms 冷却，一次点击最多只算一次。
-	 */
-	static inline final TAP_COOLDOWN:Float = 0.12;
-
-	/** Pad instance seen last frame, so a swapped pad counts as "released". */
-	static var lastPad:Dynamic = null;
-
-	/** Which keys each pad button mirrors: both arrow-key and WASD/Z-X style scripts are covered. */
-	// 一个按钮只镜像一个按键。以前为了让 WASD / Z-X 的脚本也能用，一个按钮镜像了
-	// 两三个键，结果脚本里「if A ... ; if B ...」两段都成立，点一下菜单就走两格。
-	static final MAP:Array<{pad:TouchInputID, keys:Array<FlxKey>}> = [
-		{pad: TouchInputID.LEFT,  keys: [FlxKey.LEFT]},
-		{pad: TouchInputID.RIGHT, keys: [FlxKey.RIGHT]},
-		{pad: TouchInputID.UP,    keys: [FlxKey.UP]},
-		{pad: TouchInputID.DOWN,  keys: [FlxKey.DOWN]},
-		{pad: TouchInputID.A,     keys: [FlxKey.ENTER]},
-		{pad: TouchInputID.B,     keys: [FlxKey.ESCAPE]}
-	];
 
 	public static function init():Void
 	{
 		if (inited) return;
 		inited = true;
 
-		// preUpdate runs right after FlxG.inputs.update(), the same window the real
-		// keyboard uses, so justPressed / justReleased keep their one-frame length.
+		// preUpdate 紧跟在 FlxG.inputs.update() 之后，和真实键盘同一时间窗，
+		// justPressed / justReleased 都还只占一帧。
 		FlxG.signals.preUpdate.add(sync);
 		FlxG.signals.preStateSwitch.add(onStateSwitch);
 	}
@@ -74,16 +58,20 @@ class MobileKeyBridge
 	static function onStateSwitch():Void
 	{
 		releaseAll();
-		disarmAll();
-		lastPad = null;
+		clearTouches();
 		muteFrames = 3;
 	}
 
-	/** No button may fire until it has been seen released again. */
-	static function disarmAll():Void
+	static function clearTouches():Void
 	{
-		for (entry in MAP)
-			armed.set(cast entry.keys[0], false);
+		for (t in touchButtons.keys())
+		{
+			final btn = touchButtons.get(t);
+			if (btn != null && btn.exists) btn.status = TouchButton.NORMAL;
+		}
+		touchKeys.clear();
+		keyTouches.clear();
+		touchButtons.clear();
 	}
 
 	static function releaseAll():Void
@@ -114,11 +102,48 @@ class MobileKeyBridge
 		return (MusicBeatState.instance != null) ? MusicBeatState.instance.virtualPad : null;
 	}
 
+	/** pad 按钮的 ID 映射到真正的按键。一个按钮只对应一个键。 */
+	static function keyFor(id:TouchInputID):Null<FlxKey>
+	{
+		if (id == TouchInputID.LEFT) return FlxKey.LEFT;
+		if (id == TouchInputID.RIGHT) return FlxKey.RIGHT;
+		if (id == TouchInputID.UP) return FlxKey.UP;
+		if (id == TouchInputID.DOWN) return FlxKey.DOWN;
+		if (id == TouchInputID.A) return FlxKey.ENTER;
+		if (id == TouchInputID.B) return FlxKey.ESCAPE;
+		return null;
+	}
+
+
+	static function hitTest(pad:Dynamic, touch:FlxTouch):Null<{key:FlxKey, btn:TouchButton}>
+	{
+		final buttons:Array<TouchButton> = Reflect.field(pad, 'buttons');
+		if (buttons == null) return null;
+
+		// gameX/gameY 是去掉 stage 缩放后的 FlxG 逻辑坐标，和 pad 按钮同一空间
+		final gx:Float = touch.gameX;
+		final gy:Float = touch.gameY;
+
+		for (btn in buttons)
+		{
+			if (btn == null || !btn.exists || !btn.visible) continue;
+			if (gx < btn.x || gx > btn.x + btn.width) continue;
+			if (gy < btn.y || gy > btn.y + btn.height) continue;
+			if (btn.IDs == null || btn.IDs.length == 0) continue;
+
+			final key:Null<FlxKey> = keyFor(btn.IDs[0]);
+			if (key == null) continue;
+
+			return {key: key, btn: btn};
+		}
+
+		return null;
+	}
+
 	static function sync():Void
 	{
-		// MobileUtil.updateInputMethod 看到 `FlxG.keys.justPressed.ANY` 就把输入方式判成
-		// 键盘，随后 `setControlsState` 会把整套虚拟键隐藏起来——而我们正好在往
-		// FlxG.keys 里镜像按键，于是「点一下就整片消失」。这里每帧压回触屏。
+		// MobileUtil.updateInputMethod 会把「keys 有变化」判成键盘操作，然后隐藏整套按键。
+		// 我们本来就在往 keys 里写，所以每帧压回触屏。
 		@:privateAccess
 		MobileUtil.isTouchActive = true;
 
@@ -126,60 +151,66 @@ class MobileKeyBridge
 		{
 			muteFrames--;
 			releaseAll();
-			lastPad = getActivePad();
+			clearTouches();
 			return;
 		}
 
 		final pad:Dynamic = getActivePad();
-
-		// A different pad (state / substate swap) never inherits a held finger.
-		if (pad != lastPad)
+		if (pad == null)
 		{
-			lastPad = pad;
 			releaseAll();
-			disarmAll();
+			clearTouches();
+			return;
 		}
 
-		final now:Float = haxe.Timer.stamp();
+		// ① 抬起的手指，放掉它按住的键
+		for (touch in FlxG.touches.justReleased())
+			releaseTouch(touch.id);
 
-		for (entry in MAP)
+		// ② 新按下的手指：一根手指只认一个按钮，一次按下只产生一次 press
+		for (touch in FlxG.touches.justStarted())
 		{
-			final code0:Int = cast entry.keys[0];
-			final down:Bool = (pad != null) ? pad.isPressed(entry.pad) : false;
-			// 只用「这一帧刚按下」：按住不放绝不重复触发，这是 Flixel 自己的语义，
-			// 比我们自己维护 armed 状态可靠得多。
-			final justDown:Bool = (pad != null) ? pad.isJustPressed(entry.pad) : false;
+			if (touchKeys.exists(touch.id)) continue;
 
-			if (!down)
+			final hit = hitTest(pad, touch);
+			if (hit == null) continue;
+
+			touchKeys.set(touch.id, hit.key);
+			touchButtons.set(touch.id, hit.btn);
+			hit.btn.status = TouchButton.PRESSED;
+
+			final code:Int = cast hit.key;
+			if (!keyTouches.exists(code))
 			{
-				armed.set(code0, true);
-				if (held.exists(code0) && held.get(code0))
-				{
-					for (key in entry.keys)
-					{
-						final code:Int = cast key;
-						held.set(code, false);
-						setKey(code, false);
-					}
-				}
-				continue;
-			}
-
-			if (!justDown) continue;
-			if (!armed.exists(code0) || !armed.get(code0)) continue;
-			if (held.exists(code0) && held.get(code0)) continue;
-
-			final last:Float = lastFire.exists(code0) ? lastFire.get(code0) : -999;
-			if (now - last < TAP_COOLDOWN) continue;
-
-			lastFire.set(code0, now);
-			armed.set(code0, false);
-			for (key in entry.keys)
-			{
-				final code:Int = cast key;
+				keyTouches.set(code, touch.id);
 				held.set(code, true);
 				setKey(code, true);
 			}
+		}
+	}
+
+	static function releaseTouch(touchId:Int):Void
+	{
+		if (!touchKeys.exists(touchId)) return;
+
+		final key:FlxKey = touchKeys.get(touchId);
+		touchKeys.remove(touchId);
+
+		final btn = touchButtons.get(touchId);
+		if (btn != null && btn.exists) btn.status = TouchButton.NORMAL;
+		touchButtons.remove(touchId);
+
+		final code:Int = cast key;
+		// 还有别的手指按着同一个键就不放
+		var stillHeld:Bool = false;
+		for (t in touchKeys.keys())
+			if (cast(touchKeys.get(t)) == code) stillHeld = true;
+
+		if (!stillHeld)
+		{
+			keyTouches.remove(code);
+			held.set(code, false);
+			setKey(code, false);
 		}
 	}
 
