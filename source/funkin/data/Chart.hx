@@ -46,7 +46,15 @@ class Chart
 	{
 		songName = Paths.sanitize(songName);
 		
-		var path = Paths.json('$songName/charts/${Difficulty.getDifficultyFilePath(difficulty)}');
+		final diffFile = Difficulty.getDifficultyFilePath(difficulty);
+		var path = Paths.json('$songName/charts/$diffFile');
+		
+		// 还原：原模组把谱面放在 songs/<song>/data/<diff>.json，私有引擎两个目录都认。
+		if (!FunkinAssets.exists(path))
+		{
+			final altPath = Paths.json('$songName/data/$diffFile');
+			if (FunkinAssets.exists(altPath)) path = altPath;
+		}
 		
 		if (!FunkinAssets.exists(path)) throw 'couldnt find chart at ($path)';
 		

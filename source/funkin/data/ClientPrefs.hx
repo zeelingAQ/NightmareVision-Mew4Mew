@@ -54,7 +54,7 @@ class ClientPrefs
 	@saveVar public static var shaders:Bool = true;
 	// ==== Mew4Mew 还原：以下 4 项由 mod 依赖，原版引擎缺失 ====
 	@saveVar public static var shaderIntensity:String = 'Heavy'; // Off / Light / Heavy
-	@saveVar public static var windowEffects:Bool = false;       // 窗口抖动（桌面专属）
+	@saveVar public static var windowEffects:Bool = true;       // 窗口抖动（桌面专属）
 	@saveVar public static var noteColors:Bool = true;           // 按轨道自定义音符配色
 	@saveVar public static var scrollChanges:Bool = true;        // 谱面 boost 变速段
 	

@@ -78,6 +78,25 @@ jobs:
       - name: Patch lime for toolchains
         run: python ci/patch-lime.py .haxelib/lime/git
 
+      - name: Download prebuilt lime ndll (release asset)
+        id: limedl
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          TAG="lime-android-${LIME_HASH:0:12}"
+          if gh release download "$TAG" -p 'lime-android-*.zip' -D /tmp/limendl 2>/dev/null; then
+            unzip -qo /tmp/limendl/lime-android-*.zip -d .haxelib/lime/git
+            if [ -f .haxelib/lime/git/ndll/Android/arm64-v8a/liblime.so ] || ls .haxelib/lime/git/ndll/Android/*.ndll >/dev/null 2>&1; then
+              echo "hit=true" >> "$GITHUB_OUTPUT"
+              ls -l .haxelib/lime/git/ndll/Android | head
+              ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
+              exit 0
+            fi
+          fi
+          echo "预编译附件不可用，回退到本机 rebuild"
+          echo "hit=false" >> "$GITHUB_OUTPUT"
+
       - name: Lime setup android
         run: |
           set -euo pipefail
@@ -87,17 +106,8 @@ jobs:
           export ANDROID_SETUP=true
           echo "SDK=$ANDROID_SDK"; echo "NDK=$ANDROID_NDK_ROOT"; echo "JAVA=$JAVA_HOME"
           haxelib run lime setup android -alias -y -nocffi -eval
-      - name: Cache lime ndll (skip rebuild on hit)
-        id: limecache
-        uses: actions/cache@v4
-        with:
-          path: |
-            .haxelib/lime/git/ndll
-            .hxcpp_cache
-          key: lime-android-${{ runner.os }}-${{ env.LIME_HASH }}-${{ hashFiles('ci/patch-lime.py') }}
-
       - name: Rebuild lime ndll for android
-        if: steps.limecache.outputs.cache-hit != 'true'
+        if: steps.limedl.outputs.hit != 'true'
         run: |
           set -euo pipefail
           # 宿主 (Linux64) 的 lime.ndll 在编 android 目标后可能被清掉，

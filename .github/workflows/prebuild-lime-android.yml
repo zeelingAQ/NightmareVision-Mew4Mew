@@ -1,0 +1,102 @@
+name: Prebuild Lime ndll (Android)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/patch-lime.py'
+      - '.github/workflows/prebuild-lime-android.yml'
+
+permissions:
+  contents: write
+
+env:
+  HAXE_VERSION: 4.3.7
+  LIME_HASH: 6421de16b9dfa4fb55c19f12db65d392a57585c8
+
+jobs:
+  build-ndll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - name: Install Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Install libs (hxpkg)
+        run: |
+          set -euo pipefail
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          haxelib setup ~/haxelib
+          haxelib install hxpkg --quiet
+          haxelib run hxpkg install || true
+          haxelib install format --quiet
+          haxelib install hxp --quiet
+          if ! haxelib path hxcpp >/dev/null 2>&1; then
+            echo "hxpkg 未装上 hxcpp，手动装"
+            rm -rf .haxelib/hxcpp
+            mkdir -p .haxelib/hxcpp
+            git clone https://github.com/FunkinCrew/hxcpp .haxelib/hxcpp/git
+            git -C .haxelib/hxcpp/git checkout 18204eaae3d7693ff04c224d73adc5da90512b87
+            git -C .haxelib/hxcpp/git submodule update --init --recursive
+            haxelib dev hxcpp .haxelib/hxcpp/git
+          fi
+          haxelib path hxcpp
+
+      - name: Clone lime fork + patch
+        run: |
+          set -euo pipefail
+          rm -rf .haxelib/lime
+          git clone https://github.com/FunkinCrew/lime .haxelib/lime/git
+          git -C .haxelib/lime/git checkout $LIME_HASH
+          git -C .haxelib/lime/git submodule sync --recursive
+          git -C .haxelib/lime/git submodule update --init --recursive --force
+          haxelib dev lime .haxelib/lime/git
+          python ci/patch-lime.py .haxelib/lime/git
+
+      - name: Lime setup android
+        run: |
+          set -euo pipefail
+          export ANDROID_SDK="$ANDROID_HOME"
+          export ANDROID_NDK_ROOT="${{ steps.setup-ndk.outputs.ndk-path }}"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export ANDROID_SETUP=true
+          haxelib run lime setup android -alias -y -nocffi -eval
+
+      - name: Rebuild lime cpp (Android + host)
+        run: |
+          set -euo pipefail
+          haxelib run lime rebuild hxcpp
+          haxelib run lime rebuild android -eval -nocolor -release
+          ls -l .haxelib/lime/git/ndll/ || true
+          ls -l .haxelib/lime/git/ndll/Android/*.ndll
+          ls -l .haxelib/lime/git/ndll/Linux64/lime.ndll
+
+      - name: Package ndll
+        run: |
+          set -euo pipefail
+          cd .haxelib/lime/git
+          # 同时带上宿主 Linux64 的 lime.ndll：CI 里要能用 lime 命令行本身就依赖它
+          zip -qry "$GITHUB_WORKSPACE/lime-android-${LIME_HASH:0:12}.zip" ndll
+          ls -l "$GITHUB_WORKSPACE"/lime-android-*.zip
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="lime-android-${LIME_HASH:0:12}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" -t "$TAG" -n "Prebuilt lime ndll for Android (lime@$LIME_HASH)"
+          gh release upload "$TAG" "$GITHUB_WORKSPACE/lime-android-${LIME_HASH:0:12}.zip" --clobber
