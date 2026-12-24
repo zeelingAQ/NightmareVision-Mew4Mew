@@ -44,6 +44,11 @@ class MobileKeyBridge
 	/** 切状态后的静音帧数，避免「进场的那一下」被当成新输入。 */
 	static var muteFrames:Int = 0;
 
+	/** 每个键上一次 press 的时间，挡住「一次点击被拆成多个 touch」的抖动。 */
+	static var lastPressTime:Map<Int, Float> = new Map<Int, Float>();
+
+	static inline var REpress_GUARD:Float = 0.12;
+
 	public static function init():Void
 	{
 		if (inited) return;
@@ -81,7 +86,7 @@ class MobileKeyBridge
 			if (held.get(code))
 			{
 				held.set(code, false);
-				setKey(code, false);
+				releaseKey(code);
 			}
 		}
 	}
@@ -182,9 +187,20 @@ class MobileKeyBridge
 			final code:Int = cast hit.key;
 			if (!keyTouches.exists(code))
 			{
+				// 同一次点击若被安卓拆成好几个 touch，0.12 秒内不再重复触发同一个键
+				final now:Float = FlxG.game.ticks / 1000;
+				if (lastPressTime.exists(code) && now - lastPressTime.get(code) < REpress_GUARD)
+				{
+					touchKeys.remove(touch.touchPointID);
+					touchButtons.remove(touch.touchPointID);
+					hit.btn.status = TouchButton.NORMAL;
+					continue;
+				}
+
+				lastPressTime.set(code, now);
 				keyTouches.set(code, touch.touchPointID);
 				held.set(code, true);
-				setKey(code, true);
+				pressKey(code);
 			}
 		}
 	}
@@ -210,16 +226,35 @@ class MobileKeyBridge
 		{
 			keyTouches.remove(code);
 			held.set(code, false);
-			setKey(code, false);
+			releaseKey(code);
 		}
 	}
 
-	static function setKey(code:Int, down:Bool):Void
+	/**
+	 * Flixel 的 `FlxInput` 状态机里，`press()` 只把状态推到 JUST_PRESSED，
+	 * 要等**一帧后的 `update()`** 才降成 PRESSED。也就是说「press 一次」会让
+	 * `FlxG.keys.justPressed.*` 连 2 帧为 true —— 菜单就会走两格。
+	 *
+	 * 这里 press 之后把 `last` 同步成 JUST_PRESSED，等于替它提前走过那一帧，
+	 * 于是 justPressed 精确只占 1 帧。
+	 */
+	static function pressKey(code:Int):Void
 	{
 		var input:Dynamic = @:privateAccess FlxG.keys._keyListMap.get(code);
 		if (input == null) return;
 
-		if (down) input.press() else input.release();
+		input.press();
+		input.last = input.current;
+	}
+
+	/** 同理：release() 之后把 last 同步成 JUST_RELEASED，justReleased 也只占 1 帧。 */
+	static function releaseKey(code:Int):Void
+	{
+		var input:Dynamic = @:privateAccess FlxG.keys._keyListMap.get(code);
+		if (input == null) return;
+
+		input.release();
+		input.last = input.current;
 	}
 }
 #end
