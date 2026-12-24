@@ -388,6 +388,7 @@ class PlayState extends MusicBeatState
 	private var charSelectPad:mobile.controls.MobileVirtualPad;
 	private var charSelectPadCam:FlxCamera;
 	private var charSelectMode:Bool = false;
+	private var padBeforeCharSelect:mobile.controls.MobileVirtualPad;
 	#end
 	public var camGame:FlxCamera;
 	public var camOther:FlxCamera;
@@ -796,7 +797,7 @@ class PlayState extends MusicBeatState
 		if (ClientPrefs.mobilePauseButton)
 		{
 			pauseButton = new PauseButton(0, 0, () -> {
-				if (!startedCountdown || !canPause || paused || endingSong) return;
+				if (!startedCountdown || !canPause || paused || endingSong || playbackRate <= 0) return;
 				openSubState(new PauseSubState());
 			});
 			pauseButton.cameras = [camHUD];
@@ -2004,7 +2005,8 @@ class PlayState extends MusicBeatState
 	private function updateMobileInterface():Void
 	{
 		final subOpen:Bool = (subState != null || paused);
-		final canShowPause:Bool = ClientPrefs.mobilePauseButton && canPause && !endingSong && !isDead && !subOpen;
+		// 模组把播放速率冻成 0 = 还在选人/过场，这时一个暂停键都不该存在
+		final canShowPause:Bool = ClientPrefs.mobilePauseButton && canPause && playbackRate > 0 && !endingSong && !isDead && !subOpen;
 
 		if (pauseButton != null && (pauseButton.visible != canShowPause || pauseButton.active != canShowPause))
 		{
@@ -2012,8 +2014,9 @@ class PlayState extends MusicBeatState
 			pauseButton.active = canShowPause;
 		}
 
-		// 选人：脚本自己把 canPause 关掉、playbackRate 冻成 0，只读 LEFT / RIGHT / ENTER
-		final selecting:Bool = (!canPause && !endingSong && !isDead && playbackRate <= 0 && !subOpen);
+		// 选人的唯一可靠信号：脚本显式写了 `PlayState.instance.playbackRate = 0`。
+		// （同脚本里的 `canPause = false` 写的是 PlayState 的 private 字段，实际写不进去。）
+		final selecting:Bool = (playbackRate <= 0 && !endingSong && !isDead && !subOpen);
 
 		if (selecting != charSelectMode)
 		{
@@ -2031,10 +2034,27 @@ class PlayState extends MusicBeatState
 					funkin.utils.FakeWindow.registerExemptCamera(charSelectPadCam);
 					charSelectPad.cameras = [charSelectPadCam];
 					add(charSelectPad);
+
+					// 按键桥只认 state.virtualPad，不挂上去就等于没接线（按了没反应）
+					padBeforeCharSelect = virtualPad;
+					if (padBeforeCharSelect != null && padBeforeCharSelect != charSelectPad)
+					{
+						padBeforeCharSelect.visible = false;
+						padBeforeCharSelect.active = false;
+					}
+					virtualPad = charSelectPad;
 				}
 			}
 			else if (charSelectPad != null)
 			{
+				virtualPad = padBeforeCharSelect;
+				if (padBeforeCharSelect != null && padBeforeCharSelect != charSelectPad)
+				{
+					padBeforeCharSelect.visible = true;
+					padBeforeCharSelect.active = true;
+				}
+				padBeforeCharSelect = null;
+
 				// 选完直接扔掉，不是 visible=false 留在后台还能被点到
 				remove(charSelectPad, true);
 				charSelectPad.destroy();

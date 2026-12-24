@@ -35,6 +35,16 @@ class MobileKeyBridge
 	/** Frames left of the mute window used right after a state switch. */
 	static var muteFrames:Int = 0;
 
+	/** Last time (seconds) each key was fired by the bridge, for the tap cooldown. */
+	static var lastFire:Map<Int, Float> = new Map<Int, Float>();
+
+	/**
+	 * 同一次真实点击在 Android 上可能被触摸系统连报两帧（同样的还有 mouse 与 touch
+	 * 事件各来一遍），只靠 armed 挡不住相邻帧的两个 justPressed。这里给每个键加
+	 * 一道 120ms 冷却，一次点击最多只算一次。
+	 */
+	static inline final TAP_COOLDOWN:Float = 0.12;
+
 	/** Pad instance seen last frame, so a swapped pad counts as "released". */
 	static var lastPad:Dynamic = null;
 
@@ -130,10 +140,15 @@ class MobileKeyBridge
 			disarmAll();
 		}
 
+		final now:Float = haxe.Timer.stamp();
+
 		for (entry in MAP)
 		{
 			final code0:Int = cast entry.keys[0];
-			var down:Bool = (pad != null) ? pad.isPressed(entry.pad) : false;
+			final down:Bool = (pad != null) ? pad.isPressed(entry.pad) : false;
+			// 只用「这一帧刚按下」：按住不放绝不重复触发，这是 Flixel 自己的语义，
+			// 比我们自己维护 armed 状态可靠得多。
+			final justDown:Bool = (pad != null) ? pad.isJustPressed(entry.pad) : false;
 
 			if (!down)
 			{
@@ -150,11 +165,14 @@ class MobileKeyBridge
 				continue;
 			}
 
-			// 必须等这一下真的松开过（armed）才允许再触发，否则按住不放会在
-			// 切换界面后继续当作新的一次按下，表现就是一按跳两格 / 按一下又退回来
-			final canFire:Bool = (armed.exists(code0) && armed.get(code0));
-			if (!canFire || (held.exists(code0) && held.get(code0))) continue;
+			if (!justDown) continue;
+			if (!armed.exists(code0) || !armed.get(code0)) continue;
+			if (held.exists(code0) && held.get(code0)) continue;
 
+			final last:Float = lastFire.exists(code0) ? lastFire.get(code0) : -999;
+			if (now - last < TAP_COOLDOWN) continue;
+
+			lastFire.set(code0, now);
 			armed.set(code0, false);
 			for (key in entry.keys)
 			{
