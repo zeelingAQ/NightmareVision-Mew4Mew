@@ -169,11 +169,14 @@ jobs:
 
 
       - name: Build APK
-        env:
-          ANDROID_SDK: ${{ env.ANDROID_HOME }}
-          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
-          JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
-        run: haxelib run lime build android -release
+        run: |
+          set -euo pipefail
+          # ANDROID_HOME 是 runner 的 shell 变量，不在 ${{ env }} 上下文里，必须在脚本内取
+          export ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_NDK_ROOT="${{ steps.setup-ndk.outputs.ndk-path }}"
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          echo "SDK=$ANDROID_SDK NDK=$ANDROID_NDK_ROOT JAVA=$JAVA_HOME"
+          haxelib run lime build android -release
 
       - uses: actions/upload-artifact@v4
         if: always()
