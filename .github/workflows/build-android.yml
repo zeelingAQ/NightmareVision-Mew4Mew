@@ -62,7 +62,9 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           haxelib setup ~/haxelib
           haxelib install hxpkg --quiet
-          haxelib run hxpkg install || true
+          # .haxelib 目录被缓存还原后，hxpkg 会直接 abort（openfl 等就没装），必须 --force
+          haxelib run hxpkg install --force || true
+          haxelib list | head -30 || true
           haxelib install format --quiet
           haxelib install hxp --quiet
           # hxpkg 偶发装不上 hxcpp（按 SHA clone 容易 "reference is not a tree"），这里兜底
