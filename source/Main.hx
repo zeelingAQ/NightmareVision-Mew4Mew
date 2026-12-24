@@ -44,6 +44,16 @@ class Main extends Sprite
 	public function new()
 	{
 		super();
+
+		#if DIAG_LOG
+		// 诊断构建：把所有 trace 落盘到 diag.log，闪退时也能看到最后一步
+		haxe.Log.trace = function(v:Dynamic, ?infos:haxe.PosInfos) {
+			try {
+				var line = (infos == null) ? Std.string(v) : (infos.className + '.' + infos.methodName + ':' + infos.lineNumber + ': ' + Std.string(v));
+				sys.io.File.saveContent('diag.log', (try sys.io.File.getContent('diag.log') catch (e:Dynamic) '') + line + '\n');
+			} catch (e:Dynamic) {}
+		};
+		#end
 		
 		#if (CRASH_HANDLER && !debug)
 		funkin.backend.CrashHandler.init();

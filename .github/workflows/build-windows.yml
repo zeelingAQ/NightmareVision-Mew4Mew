@@ -70,7 +70,7 @@ jobs:
           haxelib run lime rebuild cpp -release
 
       - name: Compile
-        run: haxelib run lime build windows
+        run: haxelib run lime build windows -D DIAG_LOG -D VERBOSE_LOGS
 
       - uses: actions/upload-artifact@v4
         if: always()

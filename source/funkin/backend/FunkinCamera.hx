@@ -452,4 +452,65 @@ class FunkinCamera extends extensions.flixel.FlxCameraEx
 		_backgroundFrame = null;
 		_cameraMatrix = null;
 	}
+
+	// ================= 还原：模组脚本用的相机着色器挂载 API =================
+	// 原版私有引擎里 camGame/camHUD.addShader(shader) 可直接挂运行时着色器，
+	// content 里共 49 处调用。这里用 ShaderFilter 实现等价行为。
+	var _addedShaders:Array<Dynamic> = [];
+
+	public function addShader(shader:Dynamic):Void
+	{
+		if (shader == null) return;
+
+		for (s in _addedShaders)
+		{
+			if (s == shader) return;
+		}
+
+		_addedShaders.push(shader);
+
+		var filter = new openfl.filters.ShaderFilter(cast shader);
+		filters = (filters == null) ? [filter] : filters.concat([filter]);
+	}
+
+	public function removeShader(shader:Dynamic):Void
+	{
+		if (shader == null) return;
+
+		var idx = -1;
+		for (i in 0..._addedShaders.length)
+		{
+			if (_addedShaders[i] == shader)
+			{
+				idx = i;
+				break;
+			}
+		}
+		if (idx == -1) return;
+
+		_addedShaders.splice(idx, 1);
+
+		if (filters == null) return;
+
+		var kept = [];
+		for (f in filters)
+		{
+			var isSame = false;
+			if (Std.isOfType(f, openfl.filters.ShaderFilter))
+			{
+				final sf:openfl.filters.ShaderFilter = cast f;
+				if ((sf.shader : Dynamic) == shader) isSame = true;
+			}
+			if (!isSame) kept.push(f);
+		}
+		filters = kept;
+	}
+
+	public function clearShaders():Void
+	{
+		_addedShaders = [];
+
+		if (filters == null || filters.length == 0) return;
+		filters = [];
+	}
 }

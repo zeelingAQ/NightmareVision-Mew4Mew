@@ -268,6 +268,10 @@ class FunkinScript extends IrisEx implements IFlxDestroyable
 		set("FlxSound", flixel.sound.FlxSound);
 		set('FlxText', flixel.text.FlxText);
 		set("FlxRuntimeShader", funkin.backend.FunkinShader.FunkinRuntimeShader);
+		// 还原：模组脚本用的运行时着色器构造器（content 里 27 处 newShader('xxx')）
+		set("newShader", function(name:String, ?vertFile:String) {
+			return funkin.backend.FunkinShader.FunkinRuntimeShader.fromPath(name, vertFile);
+		});
 		set("FlxFlicker", flixel.effects.FlxFlicker);
 		set('FlxSpriteUtil', flixel.util.FlxSpriteUtil);
 		set("FlxBackdrop", flixel.addons.display.FlxBackdrop);

@@ -22,6 +22,7 @@ class CrashHandler
 	
 	static function onCriticalError(message:String):Void
 	{
+		try sys.io.File.saveContent('crash.log', 'CRITICAL (native): ' + message + '\n' + haxe.CallStack.toString(haxe.CallStack.callStack())) catch (e:Dynamic) {}
 		throw Std.string(message);
 	}
 	
@@ -70,6 +71,9 @@ class CrashHandler
 			stackMessage += '\n';
 		}
 		
+		// DIAG: 把崩溃信息落盘，方便用户回传（窗口一闪即逝时尤其有用）
+		try sys.io.File.saveContent('crash.log', fullReport) catch (e:Dynamic) {}
+
 		event.preventDefault();
 		event.stopPropagation();
 		event.stopImmediatePropagation();
