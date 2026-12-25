@@ -237,16 +237,10 @@ class FakeWindow
 			baseY = wantY;
 		}
 
-		final kx = FlxG.width / dispW;
-		final ky = FlxG.height / dispH;
-
-		var ox = (wantX - baseX) * kx;
-		var oy = (wantY - baseY) * ky;
-
-		final limX = FlxG.width * 0.5;
-		final limY = FlxG.height * 0.5;
-		ox = ox < -limX ? -limX : (ox > limX ? limX : ox);
-		oy = oy < -limY ? -limY : (oy > limY ? limY : oy);
+		// 手机上没有「窗口位置」这回事：脚本写的 window.x/y 一律忽略，画面永远居中。
+		// （之前把它换算成画面偏移，结果窗口被脚本的位移带偏，看着像「偏右上/偏左上」。）
+		final ox:Float = 0;
+		final oy:Float = 0;
 
 		ensureBackdrop();
 		applyToCameras(s, ox, oy, a);

@@ -2217,6 +2217,11 @@ class PlayState extends MusicBeatState
 	
 	function openPauseMenu():Void
 	{
+		#if (android || ios)
+		// 暂停菜单按全屏排的，必须马上把假窗口撤掉，而不是等下一帧的判断
+		funkin.utils.FakeWindow.reset();
+		#end
+
 		FlxG.camera.followLerp = 0;
 		persistentUpdate = false;
 		persistentDraw = true;
