@@ -88,6 +88,15 @@ class FakeWindow
 		// 窗口外要黑，不要 flixel 默认的深灰（那就是灰边的来源）
 		FlxG.cameras.bgColor = FlxColor.BLACK;
 
+		// 【关键】把「真实窗口」这条路彻底掐掉。
+		// 模组的 window.hx 是给桌面写的：它每帧 `FlxG.stage.window.width = ...`，
+		// 安卓后端会真的去 resize 画布，然后派发 Event.RESIZE，引擎再跟着重排相机缓冲区。
+		// 一秒钟 60 次 resize + 60 次相机重建 = 卡成幻灯片，而且我们每帧再压回满屏，
+		// 两套窗口逻辑互相打架，灰边也是这么闪出来的。
+		// 所以在最高优先级拦下 resize 事件：先把尺寸压回满屏，再 stopImmediatePropagation，
+		// 让引擎**认为**画面尺寸从来没变过。手机端只有假窗口（相机缩放）这一套。
+		Lib.current.stage.addEventListener(Event.RESIZE, onStageResize, false, 1000);
+
 		// 之前同时挂了 stage 的 ENTER_FRAME 和 postUpdate，等于每帧把整套相机遍历两遍、
 		// 还多读两轮 window 的 width/height/x/y（lime 的 getter 会走 display bounds）。
 		// postUpdate 本来就在 state 更新之后、渲染之前，一次就够。
@@ -113,6 +122,32 @@ class FakeWindow
 	{
 		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) return;
 		FlxG.scaleMode = (savedScaleMode != null) ? savedScaleMode : new FunkinRatioScaleMode();
+	}
+
+	/**
+	 * stage 收到 RESIZE：说明有东西动了真实窗口。压回满屏并吞掉事件，
+	 * 引擎那边就不会重排画布/重建相机（手机上画面尺寸永远等于屏幕）。
+	 */
+	static function onStageResize(e:openfl.events.Event):Void
+	{
+		// 先记下脚本「想」要多大，再压回去——否则压回之后 apply() 读到的永远是满屏，
+		// 假窗口就再也不会缩了
+		final win = FlxG.stage.window;
+		if (win != null)
+		{
+			final rw = win.width;
+			final rh = win.height;
+			if (rw > 0) wantW = rw;
+			if (rh > 0) wantH = rh;
+		}
+
+		forceFullWindow();
+
+		if (e != null)
+		{
+			e.stopImmediatePropagation();
+			e.stopPropagation();
+		}
 	}
 
 	/** 把真实窗口压回满屏（安卓上这就是「别让画布变小」）。 */
