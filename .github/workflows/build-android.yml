@@ -93,6 +93,9 @@ jobs:
       - name: Patch lime for toolchains
         run: python ci/patch-lime.py .haxelib/lime/git
 
+      - name: Patch lime android window (hide status/navigation bar)
+        run: python ci/patch-android-immersive.py .haxelib/lime/git
+
       - name: Download prebuilt lime ndll (release asset)
         id: limedl
         run: |
