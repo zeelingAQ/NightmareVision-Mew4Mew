@@ -61,6 +61,10 @@ class FakeWindow
 	static var fullW:Int = 0;
 	static var fullH:Int = 0;
 
+	/** 脚本有没有真的设过窗口位置（没设就别平移，否则会被「居中 x」的默认值带偏）。 */
+	static var hasWantX:Bool = false;
+	static var hasWantY:Bool = false;
+
 	/** 进曲时的窗口位置，作为「居中」的基准，之后的位移都相对它算。 */
 	static var baseX:Float = 0;
 	static var baseY:Float = 0;
@@ -166,6 +170,21 @@ class FakeWindow
 
 		@:privateAccess
 		{
+			// 压回之前先把「脚本想要多大、想放哪」记下来。
+			// 不记的话压回之后 apply() 读到的永远是满屏，假窗口就再也不会缩。
+			if (win.__width > 0 && win.__width != w) wantW = win.__width;
+			if (win.__height > 0 && win.__height != h) wantH = win.__height;
+			if (win.__x != 0)
+			{
+				wantX = win.__x;
+				hasWantX = true;
+			}
+			if (win.__y != 0)
+			{
+				wantY = win.__y;
+				hasWantY = true;
+			}
+
 			if (win.__width != w) win.__width = w;
 			if (win.__height != h) win.__height = h;
 			if (win.__x != 0) win.__x = 0;
@@ -183,6 +202,8 @@ class FakeWindow
 		wantX = 0;
 		wantY = 0;
 		hasBase = false;
+		hasWantX = false;
+		hasWantY = false;
 
 		forceRatioScaleMode();
 		forceFullWindow();
@@ -208,19 +229,7 @@ class FakeWindow
 		final dispH = (fullH > 0) ? fullH : Std.int(stage.stageHeight);
 		if (dispW <= 0 || dispH <= 0) return;
 
-		// ① 先读脚本这一帧想写成什么样，再立刻把真实窗口压回满屏
-		final rw = win.width;
-		final rh = win.height;
-		if (rw > 0 && Math.abs(rw - dispW) > 2) wantW = rw;
-		else if (rw > 0) wantW = dispW;
-		if (rh > 0 && Math.abs(rh - dispH) > 2) wantH = rh;
-		else if (rh > 0) wantH = dispH;
-
-		final rx = win.x;
-		final ry = win.y;
-		if (rx != 0) wantX = rx;
-		if (ry != 0) wantY = ry;
-
+		// ① 把真实窗口压回满屏（脚本这一帧想写成什么样，由 forceFullWindow 在压回前记下）
 		forceFullWindow();
 		forceRatioScaleMode();
 
@@ -272,10 +281,22 @@ class FakeWindow
 			baseY = wantY;
 		}
 
-		// 手机上没有「窗口位置」这回事：脚本写的 window.x/y 一律忽略，画面永远居中。
-		// （之前把它换算成画面偏移，结果窗口被脚本的位移带偏，看着像「偏右上/偏左上」。）
-		final ox:Float = 0;
-		final oy:Float = 0;
+		// 窗口位置：桌面窗口的 x/y 是「屏幕左上角起算」，居中时 x = (屏宽 - 窗宽)/2。
+		// 所以只有**相对居中位置**的差才是真正的位移，直接把 x 当偏移会让画面整体偏右偏下。
+		final kx = FlxG.width / dispW;
+		final ky = FlxG.height / dispH;
+
+		final centerX = (dispW - wantW) * 0.5;
+		final centerY = (dispH - wantH) * 0.5;
+
+		var ox:Float = hasWantX ? (wantX - centerX) * kx : 0;
+		var oy:Float = hasWantY ? (wantY - centerY) * ky : 0;
+
+		// 夹住：画面不能被推出屏幕，否则就是一圈黑里只剩半张脸
+		final limX = (FlxG.width - FlxG.width * s) * 0.5;
+		final limY = (FlxG.height - FlxG.height * s) * 0.5;
+		ox = ox < -limX ? -limX : (ox > limX ? limX : ox);
+		oy = oy < -limY ? -limY : (oy > limY ? limY : oy);
 
 		ensureBackdrop();
 		applyToCameras(s, ox, oy, a);
