@@ -116,7 +116,19 @@ class WindowUtil
 	 */
 	public static var windowY(get, set):Int;
 	
-	static inline function get_windowY():Int return FlxG.stage.window.y;
+	static inline function get_windowY():Int
+	{
+		#if (android || ios || fakewindow)
+		// 和 get_windowX 对称：模组拿它当「窗口垂直居中时的 y」做基准。
+		// 之前直接返回 window.y（被压回满屏后恒为 0），脚本的所有 y 演出都从 0 起算，
+		// 于是画面被整体往上推（实机上窗口顶到偏上、人像和背景都偏）。
+		final bb = FlxG.stage.window.display.bounds;
+		final dh = Math.min(bb.width, bb.height);
+		return Std.int((dh - dh / 1.33) * 0.5);
+		#else
+		return FlxG.stage.window.y;
+		#end
+	}
 	
 	static inline function set_windowY(value:Int):Int
 	{

@@ -233,24 +233,19 @@ class FakeWindow
 			return;
 		}
 
-		// ③ 位置：默认居中，再叠加脚本给的窗口位移（换算到画面坐标并夹在屏幕内）
-		if (!hasBase)
-		{
-			hasBase = true;
-			baseX = wantX;
-			baseY = wantY;
-		}
-
+		// ③ 位置：基准是「窗口居中」，脚本给的 x/y 是窗口左上角的屏幕坐标，
+		//    减去居中的左上角 (屏宽-窗宽)/2 之后才是真正的位移。
+		//    不夹在屏幕内：Suki 有几段是故意把窗口甩到屏幕外面再拉回来的，夹住就看不到轨迹了。
 		final kx = FlxG.width / dispW;
 		final ky = FlxG.height / dispH;
 		final boxW = FlxG.width * s;
 		final boxH = FlxG.height * s;
 
-		var ox = (FlxG.width - boxW) * 0.5 + (wantX - baseX) * kx;
-		var oy = (FlxG.height - boxH) * 0.5 + (wantY - baseY) * ky;
+		final centerX = (dispW - wantW) * 0.5;
+		final centerY = (dispH - wantH) * 0.5;
 
-		ox = ox < 0 ? 0 : (ox > FlxG.width - boxW ? FlxG.width - boxW : ox);
-		oy = oy < 0 ? 0 : (oy > FlxG.height - boxH ? FlxG.height - boxH : oy);
+		final ox:Float = (FlxG.width - boxW) * 0.5 + (wantX - centerX) * kx;
+		final oy:Float = (FlxG.height - boxH) * 0.5 + (wantY - centerY) * ky;
 
 		ensureBackdrop();
 		applyToCameras(s, ox, oy);
