@@ -65,6 +65,8 @@ class FakeWindow
 	public static var externalWindowScript:Bool = false;
 
 	/** 有没有真的从窗口对象上读到过脚本想要的尺寸。 */
+	static var forcing:Bool = false;
+
 	static var hasWantSize:Bool = false;
 
 	/** 脚本有没有真的设过窗口位置（没设就别平移，否则会被「居中 x」的默认值带偏）。 */
@@ -204,11 +206,19 @@ class FakeWindow
 				hasWantY = true;
 			}
 
-			if (win.__width != w) win.__width = w;
-			if (win.__height != h) win.__height = h;
-			if (win.__x != 0) win.__x = 0;
-			if (win.__y != 0) win.__y = 0;
 		}
+
+		// 关键：必须走 public setter，lime 才会真的调到 native 层把窗口改回去。
+		// 直接写 __width/__height/__x/__y 只是改 Haxe 对象里的几个数字，原生窗口
+		// 仍然保持脚本给的小尺寸和偏移 —— 于是 GL 视口只有 1804x1080 还整体偏了，
+		// 而 RESIZE 已经被我们吞掉、Flixel 仍按整屏渲染，屏幕边沿露出的那块就是灰边。
+		if (forcing) return;
+		forcing = true;
+		if (win.width != w) win.width = w;
+		if (win.height != h) win.height = h;
+		if (win.x != 0) win.x = 0;
+		if (win.y != 0) win.y = 0;
+		forcing = false;
 	}
 
 	/** 还原成铺满屏幕（等价于桌面端窗口回到初始大小）。 */
