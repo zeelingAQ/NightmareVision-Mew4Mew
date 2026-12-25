@@ -175,6 +175,11 @@ class FakeWindow
 		final h = (fullH > 0) ? fullH : Std.int(win.height);
 		if (w <= 0 || h <= 0) return;
 
+		// 脚本会每帧写 `fullscreen = false`（桌面版就是靠这个把窗口变成可拖的小窗）。
+		// 手机上这句一执行，应用就真的退出全屏：系统重新布局、画面缩到一角、四周全是黑边，
+		// 看起来就是「什么都看不见」。所以这里每帧强制拉回全屏。
+		if (!win.fullscreen) win.fullscreen = true;
+
 		@:privateAccess
 		{
 			// 压回之前先把「脚本想要多大、想放哪」记下来。

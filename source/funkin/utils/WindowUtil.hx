@@ -187,8 +187,13 @@ class WindowUtil
 	
 	static inline function set_maximized(value:Bool):Bool
 	{
+		#if (android || ios || fakewindow)
+		// 手机上「最大化」没有意义，真写下去会让系统重新布局窗口
+		return false;
+		#else
 		FlxG.stage.window.maximized = value;
 		return value;
+		#end
 	}
 	
 	/**
