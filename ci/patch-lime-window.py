@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """把 lime 的 Window 在手机上改成「只记录、不动原生窗口」。
 
-模组的 suki/window.hx 每帧写 window.width/height/x/y，lime 会真的调 native
-去 resize/move 应用窗口。手机上窗口一旦被缩小、挪位，屏幕边沿露出窗口内容
-之外的东西，看起来就是一条灰边（横屏时正好在侧边和上方）。
+模组 suki/window.hx 每帧写 window.width / window.height / x / y，lime 会真的
+调 native resize / move。手机上窗口一被缩小、挪位，屏幕边沿就露出窗口外面的
+东西（横屏时在侧边和上方），看起来就是灰边。
 
-正确做法不是每帧再压回满屏（那等于每帧一次 surface resize，既抖又卡），
-而是在写入口就把请求截下来交给应用自己算。这里给 Window 加一个静态钩子，
-android / ios 下 resize()/move() 有钩子时直接 return，不碰 native。
+关键细节：set_width 内部也是 `resize(value, __height)`，set_height 则是
+`resize(__width, value)`。如果钩子不分宽高，写一次 height 就会把「满屏宽」
+当成新的宽度意图传回来，于是每帧在「缩小」和「满屏」之间来回跳 —— 画面
+一缩一放、还每帧重建黑底，既抖又卡。所以钩子必须带上 byWidth / byHeight。
 """
 import pathlib
 import sys
@@ -24,9 +25,11 @@ if "geometryHook" in text:
     sys.exit(0)
 
 FIELD = '''	#if (android || ios)
-	/** [patch-lime-window] 手机上把改窗口几何的请求截下来，别去动原生窗口。 */
+	/** [patch-lime-window] 手机上把改窗口几何的请求截下来，别去动原生窗口。
+		byWidth / byHeight 标记这一次请求到底改的是哪一边：set_width 内部也会走
+		resize(value, __height)，不区分就会把另一边的满屏值当成新意图。 */
 	@:noCompletion public static var geometryHook:{
-		function resize(width:Int, height:Int):Void;
+		function resize(width:Int, height:Int, byWidth:Bool, byHeight:Bool):Void;
 		function move(x:Int, y:Int):Void;
 	} = null;
 	#end
@@ -39,10 +42,11 @@ if anchor not in text:
     sys.exit(0)
 text = text.replace(anchor, FIELD + anchor, 1)
 
-old_move = """	public function move(x:Int, y:Int):Void
+pairs = [
+    ("""	public function move(x:Int, y:Int):Void
 	{
-		__backend.move(x, y);"""
-new_move = """	public function move(x:Int, y:Int):Void
+		__backend.move(x, y);""",
+     """	public function move(x:Int, y:Int):Void
 	{
 		#if (android || ios)
 		if (geometryHook != null)
@@ -52,30 +56,64 @@ new_move = """	public function move(x:Int, y:Int):Void
 		}
 		#end
 
-		__backend.move(x, y);"""
-if old_move not in text:
-    print("[patch-lime-window] move() body anchor missing")
-    sys.exit(0)
-text = text.replace(old_move, new_move, 1)
-
-old_resize = """	public function resize(width:Int, height:Int):Void
+		__backend.move(x, y);"""),
+    ("""	public function resize(width:Int, height:Int):Void
 	{
-"""
-new_resize = """	public function resize(width:Int, height:Int):Void
+""",
+     """	public function resize(width:Int, height:Int):Void
 	{
 		#if (android || ios)
 		if (geometryHook != null)
 		{
-			geometryHook.resize(width, height);
+			geometryHook.resize(width, height, true, true);
 			return;
 		}
 		#end
 
-"""
-if old_resize not in text:
-    print("[patch-lime-window] resize() anchor missing")
-    sys.exit(0)
-text = text.replace(old_resize, new_resize, 1)
+"""),
+    ("""	@:noCompletion private function set_width(value:Int):Int
+	{
+		resize(value, __height);
+		return __width;
+	}""",
+     """	@:noCompletion private function set_width(value:Int):Int
+	{
+		#if (android || ios)
+		if (geometryHook != null)
+		{
+			geometryHook.resize(value, __height, true, false);
+			return __width;
+		}
+		#end
+
+		resize(value, __height);
+		return __width;
+	}"""),
+    ("""	@:noCompletion private function set_height(value:Int):Int
+	{
+		resize(__width, value);
+		return __height;
+	}""",
+     """	@:noCompletion private function set_height(value:Int):Int
+	{
+		#if (android || ios)
+		if (geometryHook != null)
+		{
+			geometryHook.resize(__width, value, false, true);
+			return __height;
+		}
+		#end
+
+		resize(__width, value);
+		return __height;
+	}"""),
+]
+
+for old, new in pairs:
+    if old not in text:
+        print("[patch-lime-window] anchor missing:\n" + old[:60])
+        sys.exit(0)
+    text = text.replace(old, new, 1)
 
 path.write_text(text, encoding="utf-8")
-print("[patch-lime-window] patched Window.hx: resize/move are now interceptable")
+print("[patch-lime-window] patched Window.hx: resize/move intercepted, width/height told apart")

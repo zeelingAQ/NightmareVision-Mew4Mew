@@ -227,14 +227,16 @@ class FakeWindow
 		@:privateAccess
 		{
 			Window.geometryHook = {
-				resize: function(w:Int, h:Int)
+				resize: function(w:Int, h:Int, byWidth:Bool, byHeight:Bool)
 				{
-					if (w > 0)
+					// 只认真正被改的那一边：set_width 内部也会走 resize(value, __height)，
+					// 若把另一边的满屏值也当成意图，就会每帧在「缩小」和「满屏」之间来回跳。
+					if (byWidth && w > 0)
 					{
 						wantW = w;
 						hasWantSize = true;
 					}
-					if (h > 0)
+					if (byHeight && h > 0)
 					{
 						wantH = h;
 						hasWantSize = true;
@@ -276,11 +278,11 @@ class FakeWindow
 		forceFullWindow();
 		forceRatioScaleMode();
 
-		// ② 缩放：以满屏为 1。下限 0.45，再小画面和箭头都看不清了。
-		if (wantW <= 0)
+		// ② 缩放：以满屏为 1。
+		if (wantW <= 0 && wantH <= 0)
 		{
-			// 有脚本在做窗口演出、却一帧都没从窗口对象上读到尺寸时（有的后端会把 resize 吞掉），
-			// 退回到模组 window.hx 的默认比例：屏宽 / 1.33 ≈ 0.75。总比完全不缩强。
+			// 有脚本在做窗口演出、却一帧都没读到尺寸时，退回模组 window.hx 的默认比例
+			// （屏宽 / 1.33 ≈ 0.75）；没有脚本驱动窗口时就保持满屏。
 			if (externalWindowScript)
 			{
 				wantW = Std.int(dispW * 0.75);
@@ -292,7 +294,10 @@ class FakeWindow
 				wantH = dispH;
 			}
 		}
-		var s = Math.min(wantW / dispW, wantH / dispH);
+		// 只有一边有值时，另一边按满屏算，别把它当成 0 大小
+		final sw:Float = (wantW > 0) ? wantW / dispW : 1.0;
+		final sh:Float = (wantH > 0) ? wantH / dispH : 1.0;
+		var s = Math.min(sw, sh);
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 
