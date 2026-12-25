@@ -7,6 +7,7 @@ import flixel.system.scaleModes.BaseScaleMode;
 
 import funkin.backend.FunkinRatioScaleMode;
 import flixel.util.FlxColor;
+import flixel.util.FlxDestroyUtil;
 import openfl.Lib;
 import openfl.events.Event;
 
@@ -87,10 +88,10 @@ class FakeWindow
 		// 窗口外要黑，不要 flixel 默认的深灰（那就是灰边的来源）
 		FlxG.cameras.bgColor = FlxColor.BLACK;
 
-		Lib.current.stage.addEventListener(Event.ENTER_FRAME, _ -> apply());
-
-		// 渲染前再压一次真实窗口尺寸，避免「脚本刚写完就被拿去渲染」那一帧漏出去
-		FlxG.signals.postUpdate.add(forceFullWindow);
+		// 之前同时挂了 stage 的 ENTER_FRAME 和 postUpdate，等于每帧把整套相机遍历两遍、
+		// 还多读两轮 window 的 width/height/x/y（lime 的 getter 会走 display bounds）。
+		// postUpdate 本来就在 state 更新之后、渲染之前，一次就够。
+		FlxG.signals.postUpdate.add(apply);
 
 		// 出歌/换状态一律还原，避免窗口样子被带回其它界面
 		FlxG.signals.preStateSwitch.add(reset);
@@ -154,6 +155,7 @@ class FakeWindow
 		if (FlxG.game != null) FlxG.game.alpha = 1;
 
 		restoreAllCameras();
+		removeBackdrop();
 	}
 
 	/** 把「想要的窗口几何」投射到相机上。 */
@@ -208,6 +210,7 @@ class FakeWindow
 				restoreAllCameras();
 				currentScale = 1;
 			}
+			removeBackdrop();
 			return;
 		}
 
@@ -220,6 +223,8 @@ class FakeWindow
 				restoreAllCameras();
 				currentScale = 1;
 			}
+			// 不缩的时候不需要那层全屏黑底，撤掉省一次整屏绘制
+			removeBackdrop();
 			return;
 		}
 
@@ -246,6 +251,14 @@ class FakeWindow
 		ensureBackdrop();
 		applyToCameras(s, ox, oy, a);
 		currentScale = s;
+	}
+
+	static function removeBackdrop():Void
+	{
+		if (backdrop == null) return;
+		if (backdrop.exists && FlxG.cameras.list.indexOf(backdrop) != -1) FlxG.cameras.remove(backdrop);
+		backdrop = FlxDestroyUtil.destroy(backdrop);
+		backdrop = null;
 	}
 
 	static function ensureBackdrop():Void
@@ -279,9 +292,10 @@ class FakeWindow
 	 */
 	static function applyToCameras(s:Float, ox:Float, oy:Float, a:Float):Void
 	{
+		// 直接遍历，不每帧 copy：每秒 60 次数组分配在手机上也是白给 GC 的活
 		final list = FlxG.cameras.list;
 
-		for (cam in list.copy())
+		for (cam in list)
 		{
 			if (cam == null || !cam.exists) continue;
 			if (cam == backdrop) continue;

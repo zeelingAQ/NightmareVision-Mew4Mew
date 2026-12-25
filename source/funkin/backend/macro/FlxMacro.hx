@@ -169,6 +169,7 @@ class FlxMacro
 							var filter = new openfl.filters.ShaderFilter(shader);
 							filters ??= [];
 							filters.push(filter);
+							funkin.utils.ShaderBudget.acquired();
 						}
 					}),
 				pos: Context.currentPos()
@@ -193,6 +194,7 @@ class FlxMacro
 									if (fl.shader == shader)
 									{
 										filters.remove(filter);
+										funkin.utils.ShaderBudget.released();
 										return true;
 									}
 								}

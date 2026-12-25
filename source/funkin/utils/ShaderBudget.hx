@@ -13,7 +13,10 @@ package funkin.utils;
 class ShaderBudget
 {
 	/** 兜底值；真正生效的是 ClientPrefs.mobileShaderLimit（0=全关 1=1 个 2=2 个 3=不限）。 */
-	public static var defaultMaxPerCamera:Int = 1;
+	public static var defaultMaxPerCamera:Int = 2;
+
+	/** 当前全局还活着的 shader pass 数。 */
+	static var active:Int = 0;
 
 	/** 是否把被丢弃的 shader 记进 diag.log，方便排查「某个效果没出来」。 */
 	public static var logSkipped:Bool = true;
@@ -30,18 +33,35 @@ class ShaderBudget
 		#end
 	}
 
+	/**
+	 * 按「整屏 pass 总数」限，而不是「每个相机几个」。
+	 * 一帧里每多一个 ShaderFilter 就是多一次全屏采样，跟它挂在哪个相机无关；
+	 * 模组常把同一首曲子的 3 个相机各挂 1 个，按相机算等于没限住。
+	 */
 	public static function canAdd(cameraFilters:Null<Array<openfl.filters.BitmapFilter>>):Bool
 	{
-		final maxPerCamera:Int = limit();
-		if (maxPerCamera >= 3) return true;
-		if (maxPerCamera <= 0) return false;
-		if (cameraFilters == null) return true;
+		final max:Int = limit();
+		if (max >= 3) return true;
+		if (max <= 0) return false;
+		return active < max;
+	}
 
-		var count:Int = 0;
-		for (f in cameraFilters)
-			if (Std.isOfType(f, openfl.filters.ShaderFilter)) count++;
+	/** 真的挂上去了，记一个。 */
+	public static function acquired():Void
+	{
+		active++;
+	}
 
-		return count < maxPerCamera;
+	/** 摘掉了，退一个。 */
+	public static function released():Void
+	{
+		if (active > 0) active--;
+	}
+
+	/** 换歌时清零（相机销毁不会回调 removeShader，别让计数一直涨着）。 */
+	public static function resetBudget():Void
+	{
+		active = 0;
 	}
 
 	public static function noteSkipped(?name:String):Void

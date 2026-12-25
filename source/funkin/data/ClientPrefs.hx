@@ -101,7 +101,7 @@ class ClientPrefs
 	@saveVar public static var mobileControlMode:String = 'Hitbox'; // Hitbox / D-Pad / Both
 	@saveVar public static var mobilePauseButton:Bool = true;
 	// 手机端每个相机最多同时生效几个全屏 shader：0=全关 1=1 个(默认) 2=2 个 3=不限制
-	@saveVar public static var mobileShaderLimit:Int = 1;
+	@saveVar public static var mobileShaderLimit:Int = 2;
 	#end
 	
 	@saveVar public static var opponentStrums:Bool = true;

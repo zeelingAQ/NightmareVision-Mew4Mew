@@ -863,6 +863,11 @@ class PlayState extends MusicBeatState
 		scripts.call('onCreatePost', []);
 		
 		// 左上角那行黄色调试文字已按要求移除
+
+		#if mobile
+		// 换歌时把 shader 预算清零：相机销毁不会回调 removeShader，计数会一直涨
+		funkin.utils.ShaderBudget.resetBudget();
+		#end
 		
 		callHUDFunc(hud -> hud.cachePopUpScore());
 		
