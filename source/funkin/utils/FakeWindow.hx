@@ -409,10 +409,8 @@ class FakeWindow
 			if (Math.abs(cam.x - cx) > 0.5) cam.x = cx;
 			if (Math.abs(cam.y - cy) > 0.5) cam.y = cy;
 
-			// 不要再把窗口透明度乘到相机 alpha 上！
-			// 模组有 setWindowAlpha(0.0001, 0) 这种段（桌面=整个窗口透明），
-			// 手机上照搬就是把游戏画面整块调看不见，只剩 HUD 和暂停菜单。
-			if (Math.abs(cam.alpha - st.baseA) > 0.001) cam.alpha = st.baseA;
+			// 相机的 alpha 一律不碰：Suki 自己会用 camHUD.alpha = 0 / tween 到 1 做隐藏演出，
+			// 我们每帧复位就会把它的演出顶掉；窗口透明度（setWindowAlpha）也不该映射到画面上。
 
 			st.s = s;
 			st.appliedZ = newZ;
