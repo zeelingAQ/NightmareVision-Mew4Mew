@@ -66,8 +66,6 @@ class FakeWindow
 	public static var externalWindowScript:Bool = false;
 
 	/** 有没有真的从窗口对象上读到过脚本想要的尺寸。 */
-	static var forcing:Bool = false;
-
 	static var hasWantSize:Bool = false;
 
 	/** 脚本有没有真的设过窗口位置（没设就别平移，否则会被「居中 x」的默认值带偏）。 */
@@ -154,8 +152,7 @@ class FakeWindow
 			if (rh > 0) wantH = rh;
 		}
 
-		forceFullWindow();
-
+		// 尺寸/位置已被 geometryHook 截住，这里只需要把 RESIZE 吞掉
 		if (e != null)
 		{
 			e.stopImmediatePropagation();
@@ -163,70 +160,20 @@ class FakeWindow
 		}
 	}
 
-	/** 把真实窗口压回满屏（安卓上这就是「别让画布变小」）。 */
+	/**
+	 * 手机上唯一还要守的东西：fullscreen。
+	 * 尺寸与位置已经在 lime 的 Window 写入口被 geometryHook 截走，这里既不改尺寸也不挪窗口；
+	 * 桌面线自己的窗口逻辑一行都没碰。
+	 */
 	static function forceFullWindow():Void
 	{
 		final win = FlxG.stage.window;
 		if (win == null) return;
 
-		// 第一次进来（还没记满屏尺寸）就用当前尺寸兜底，之后一直用记录值
 		if (fullW <= 0) fullW = Std.int(win.width);
 		if (fullH <= 0) fullH = Std.int(win.height);
 
-		final w = (fullW > 0) ? fullW : Std.int(win.width);
-		final h = (fullH > 0) ? fullH : Std.int(win.height);
-		if (w <= 0 || h <= 0) return;
-
-		// 钩子装好之后原生窗口压根不会被改，这里只守住 fullscreen 这一项。
-		if (hookInstalled)
-		{
-			if (!win.fullscreen) win.fullscreen = true;
-			return;
-		}
-
-		// 脚本会每帧写 `fullscreen = false`（桌面版就是靠这个把窗口变成可拖的小窗）。
-		// 手机上这句一执行，应用就真的退出全屏：系统重新布局、画面缩到一角、四周全是黑边，
-		// 看起来就是「什么都看不见」。所以这里每帧强制拉回全屏。
 		if (!win.fullscreen) win.fullscreen = true;
-
-		@:privateAccess
-		{
-			// 压回之前先把「脚本想要多大、想放哪」记下来。
-			// 不记的话压回之后 apply() 读到的永远是满屏，假窗口就再也不会缩。
-			if (win.__width > 0 && win.__width != w)
-			{
-				wantW = win.__width;
-				hasWantSize = true;
-			}
-			if (win.__height > 0 && win.__height != h)
-			{
-				wantH = win.__height;
-				hasWantSize = true;
-			}
-			if (win.__x != 0)
-			{
-				wantX = win.__x;
-				hasWantX = true;
-			}
-			if (win.__y != 0)
-			{
-				wantY = win.__y;
-				hasWantY = true;
-			}
-
-		}
-
-		// 关键：必须走 public setter，lime 才会真的调到 native 层把窗口改回去。
-		// 直接写 __width/__height/__x/__y 只是改 Haxe 对象里的几个数字，原生窗口
-		// 仍然保持脚本给的小尺寸和偏移 —— 于是 GL 视口只有 1804x1080 还整体偏了，
-		// 而 RESIZE 已经被我们吞掉、Flixel 仍按整屏渲染，屏幕边沿露出的那块就是灰边。
-		if (forcing) return;
-		forcing = true;
-		if (win.width != w) win.width = w;
-		if (win.height != h) win.height = h;
-		if (win.x != 0) win.x = 0;
-		if (win.y != 0) win.y = 0;
-		forcing = false;
 	}
 
 	/** 还原成铺满屏幕（等价于桌面端窗口回到初始大小）。 */
