@@ -33,6 +33,9 @@ class FakeWindow
 	/** 假窗口透明度，由 WindowUtil.set_opacity 写入。 */
 	public static var alpha:Float = 1;
 
+	/** 有模组脚本在驱动窗口（WindowUtil 置位）。 */
+	public static var externalWindowScript:Bool = false;
+
 	/** 是否已挂上每帧刷新。 */
 	public static var inited(default, null):Bool = false;
 
@@ -178,6 +181,7 @@ class FakeWindow
 		wantX = 0;
 		wantY = 0;
 		hasBase = false;
+		externalWindowScript = false;
 
 		forceRatioScaleMode();
 		forceFullWindow();
