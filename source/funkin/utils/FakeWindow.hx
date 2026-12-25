@@ -61,6 +61,12 @@ class FakeWindow
 	static var fullW:Int = 0;
 	static var fullH:Int = 0;
 
+	/** 有没有任何脚本在驱动窗口演出（每帧 setWindowPosition / set_opacity 就算）。 */
+	public static var externalWindowScript:Bool = false;
+
+	/** 有没有真的从窗口对象上读到过脚本想要的尺寸。 */
+	static var hasWantSize:Bool = false;
+
 	/** 脚本有没有真的设过窗口位置（没设就别平移，否则会被「居中 x」的默认值带偏）。 */
 	static var hasWantX:Bool = false;
 	static var hasWantY:Bool = false;
@@ -172,8 +178,16 @@ class FakeWindow
 		{
 			// 压回之前先把「脚本想要多大、想放哪」记下来。
 			// 不记的话压回之后 apply() 读到的永远是满屏，假窗口就再也不会缩。
-			if (win.__width > 0 && win.__width != w) wantW = win.__width;
-			if (win.__height > 0 && win.__height != h) wantH = win.__height;
+			if (win.__width > 0 && win.__width != w)
+			{
+				wantW = win.__width;
+				hasWantSize = true;
+			}
+			if (win.__height > 0 && win.__height != h)
+			{
+				wantH = win.__height;
+				hasWantSize = true;
+			}
 			if (win.__x != 0)
 			{
 				wantX = win.__x;
@@ -204,6 +218,8 @@ class FakeWindow
 		hasBase = false;
 		hasWantX = false;
 		hasWantY = false;
+		hasWantSize = false;
+		externalWindowScript = false;
 
 		forceRatioScaleMode();
 		forceFullWindow();
@@ -234,8 +250,21 @@ class FakeWindow
 		forceRatioScaleMode();
 
 		// ② 缩放：以满屏为 1。下限 0.45，再小画面和箭头都看不清了。
-		if (wantW <= 0) wantW = dispW;
-		if (wantH <= 0) wantH = dispH;
+		if (wantW <= 0)
+		{
+			// 有脚本在做窗口演出、却一帧都没从窗口对象上读到尺寸时（有的后端会把 resize 吞掉），
+			// 退回到模组 window.hx 的默认比例：屏宽 / 1.33 ≈ 0.75。总比完全不缩强。
+			if (externalWindowScript)
+			{
+				wantW = Std.int(dispW * 0.75);
+				wantH = Std.int(dispH * 0.75);
+			}
+			else
+			{
+				wantW = dispW;
+				wantH = dispH;
+			}
+		}
 		var s = Math.min(wantW / dispW, wantH / dispH);
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
@@ -269,6 +298,7 @@ class FakeWindow
 			}
 			// 不缩的时候不需要那层全屏黑底，撤掉省一次整屏绘制
 			removeBackdrop();
+			FlxG.cameras.bgColor = 0xFF000000;
 			return;
 		}
 
@@ -281,24 +311,16 @@ class FakeWindow
 			baseY = wantY;
 		}
 
-		// 窗口位置：桌面窗口的 x/y 是「屏幕左上角起算」，居中时 x = (屏宽 - 窗宽)/2。
-		// 所以只有**相对居中位置**的差才是真正的位移，直接把 x 当偏移会让画面整体偏右偏下。
-		final kx = FlxG.width / dispW;
-		final ky = FlxG.height / dispH;
+		// 窗口位置：桌面脚本的 x/y 依赖「窗口在屏幕上的绝对坐标」，
+		// 而手机端 get_windowX/get_windowY 恒为 0，脚本会以为这是居中，实际按左上算，
+		// 直接翻译成偏移只会把画面推到左上/右上（之前两张截图就是这么偏的）。
+		// 所以手机上一律按居中处理：相机偏移恒为 0，只有缩放。
+		final ox:Float = 0;
+		final oy:Float = 0;
 
-		final centerX = (dispW - wantW) * 0.5;
-		final centerY = (dispH - wantH) * 0.5;
+		// 视口外的底色用纯黑，别用相机背幕——灰色/底色就是用户看到的「灰边」。
+		FlxG.cameras.bgColor = 0xFF000000;
 
-		var ox:Float = hasWantX ? (wantX - centerX) * kx : 0;
-		var oy:Float = hasWantY ? (wantY - centerY) * ky : 0;
-
-		// 夹住：画面不能被推出屏幕，否则就是一圈黑里只剩半张脸
-		final limX = (FlxG.width - FlxG.width * s) * 0.5;
-		final limY = (FlxG.height - FlxG.height * s) * 0.5;
-		ox = ox < -limX ? -limX : (ox > limX ? limX : ox);
-		oy = oy < -limY ? -limY : (oy > limY ? limY : oy);
-
-		ensureBackdrop();
 		applyToCameras(s, ox, oy, a);
 		currentScale = s;
 	}

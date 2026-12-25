@@ -145,6 +145,7 @@ class WindowUtil
 	{
 		#if (android || ios)
 		// 安卓没有窗口透明度，记到假窗口上
+		FakeWindow.externalWindowScript = true;
 		return FakeWindow.alpha = value;
 		#else
 		FlxG.stage.window.opacity = value;
@@ -233,6 +234,7 @@ class WindowUtil
 	public static inline function setWindowPosition(x:Int, y:Int)
 	{
 		#if (android || ios)
+		FakeWindow.externalWindowScript = true;
 		@:privateAccess
 		{
 			FlxG.stage.window.__x = x;
