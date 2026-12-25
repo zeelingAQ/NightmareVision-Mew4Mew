@@ -313,12 +313,17 @@ class FakeWindow
 			baseY = wantY;
 		}
 
-		// 窗口位置：桌面脚本的 x/y 依赖「窗口在屏幕上的绝对坐标」，
-		// 而手机端 get_windowX/get_windowY 恒为 0，脚本会以为这是居中，实际按左上算，
-		// 直接翻译成偏移只会把画面推到左上/右上（之前两张截图就是这么偏的）。
-		// 所以手机上一律按居中处理：相机偏移恒为 0，只有缩放。
-		final ox:Float = 0;
-		final oy:Float = 0;
+		// 窗口位置：脚本里的 x/y 是「窗口左上角的屏幕坐标」，居中值不是 0。
+		// 所以先减掉居中位置，剩下的才是真正的位移；这个位移**不做裁剪**，
+		// Suki 有几次故意把窗口甩出屏幕的设计（104/544/664 拍），夹住就会卡在边缘。
+		final kx = FlxG.width / dispW;
+		final ky = FlxG.height / dispH;
+
+		final centerX = (dispW - wantW) * 0.5;
+		final centerY = (dispH - wantH) * 0.5;
+
+		final ox:Float = hasWantX ? (wantX - centerX) * kx : 0;
+		final oy:Float = hasWantY ? (wantY - centerY) * ky : 0;
 
 		// 视口外的底色用纯黑，别用相机背幕——那层灰就是用户看到的「灰边」。
 		FlxG.cameras.bgColor = 0xFF000000;

@@ -3,6 +3,7 @@ package mobile;
 #if mobile
 import flixel.FlxG;
 import flixel.input.keyboard.FlxKey;
+import flixel.FlxCamera;
 import flixel.input.touch.FlxTouch;
 
 import funkin.backend.MusicBeatState;
@@ -125,23 +126,17 @@ class MobileKeyBridge
 		final buttons:Array<TouchButton> = Reflect.field(pad, 'buttons');
 		if (buttons == null) return null;
 
-		// 必须用 stage 像素坐标再自己换算，不能用 touch.gameX/gameY：
-		// gameX/gameY 是相对 FlxG.camera(=camGame) 的坐标，假窗口把 camGame 缩放/居中之后
-		// 这个坐标就跟着变了，而按钮是画在不受缩放影响的 virtualPadCam 上 → 点哪都不对。
-		final stageW = (FlxG.stage != null) ? FlxG.stage.stageWidth : FlxG.width;
-		final stageH = (FlxG.stage != null) ? FlxG.stage.stageHeight : FlxG.height;
-		final kx = (stageW > 0) ? FlxG.width / stageW : 1;
-		final ky = (stageH > 0) ? FlxG.height / stageH : 1;
-
-		final gx:Float = touch.screenX * kx;
-		final gy:Float = touch.screenY * ky;
+		// 用 Flixel 自带的 overlaps + 按钮所在相机来判定，别自己换算坐标：
+		// touch.gameX/gameY 跟着 camGame 缩放漂移，screenX 又和 stage 像素不是一回事，
+		// 自己算怎么都会错。按钮画在 virtualPadCam 上，让 Flixel 用同一台相机做命中才是准的。
+		final cams:Array<FlxCamera> = Reflect.field(pad, 'cameras');
+		final cam:FlxCamera = (cams != null && cams.length > 0 && cams[0] != null) ? cams[0] : FlxG.camera;
 
 		for (btn in buttons)
 		{
 			if (btn == null || !btn.exists || !btn.visible) continue;
-			if (gx < btn.x || gx > btn.x + btn.width) continue;
-			if (gy < btn.y || gy > btn.y + btn.height) continue;
 			if (btn.IDs == null || btn.IDs.length == 0) continue;
+			if (!touch.overlaps(btn, cam)) continue;
 
 			final key:Null<FlxKey> = keyFor(btn.IDs[0]);
 			if (key == null) continue;

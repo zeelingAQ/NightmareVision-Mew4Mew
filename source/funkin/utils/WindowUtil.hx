@@ -91,7 +91,19 @@ class WindowUtil
 	 */
 	public static var windowX(get, set):Int;
 	
-	static inline function get_windowX():Int return FlxG.stage.window.x;
+	static inline function get_windowX():Int
+	{
+		#if (android || ios || fakewindow)
+		// 手机上窗口永远满屏，x 恒为 0；但模组用 get_windowX() 当「窗口居中时的位置」来当基准，
+		// 直接给 0 会让它把画面整体推到左上。这里返回桌面语义下的居中 x：
+		// 窗口宽按屏宽 / 1.33（模组 window.hx 就是这么算的），居中即 (屏宽 - 窗口宽) / 2。
+		final bb = FlxG.stage.window.display.bounds;
+		final dw = Math.max(bb.width, bb.height);
+		return Std.int((dw - dw / 1.33) * 0.5);
+		#else
+		return FlxG.stage.window.x;
+		#end
+	}
 	
 	static inline function set_windowX(value:Int):Int
 	{
