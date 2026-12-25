@@ -26,7 +26,7 @@ class WindowUtil
 		final b = FlxG.stage.window.display.bounds;
 		// 安卓上 display.bounds 常常还是竖屏的（宽 < 高），拿来当「屏幕宽」会把窗口算错。
 		// 横屏游戏一律取长边当宽。
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		return Math.max(b.width, b.height);
 		#else
 		return b.width;
@@ -36,7 +36,7 @@ class WindowUtil
 	static function get_monitorResolutionHeight():Float
 	{
 		final b = FlxG.stage.window.display.bounds;
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		return Math.min(b.width, b.height);
 		#else
 		return b.height;
@@ -55,7 +55,7 @@ class WindowUtil
 	
 	static inline function get_windowWidth():Int
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		// 模组的 window.hx 用 `get_windowWidth() / 1.33` 算默认窗口宽（≈ 屏宽的 3/4）。
 		// 手机上必须给**手机屏幕的宽**（横屏取长边），否则算出来的是桌面尺寸，窗口比例全错。
 		final b = FlxG.stage.window.display.bounds;
@@ -75,7 +75,7 @@ class WindowUtil
 	
 	static inline function get_windowHeight():Int
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		final b = FlxG.stage.window.display.bounds;
 		final h = Math.min(b.width, b.height);
 		if (h > 0) return Std.int(h);
@@ -134,7 +134,7 @@ class WindowUtil
 	
 	static inline function get_opacity():Float
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		return FakeWindow.alpha;
 		#else
 		return FlxG.stage.window.opacity;
@@ -143,7 +143,7 @@ class WindowUtil
 	
 	static inline function set_opacity(value:Float):Float
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		// 安卓没有窗口透明度，记到假窗口上
 		FakeWindow.externalWindowScript = true;
 		return FakeWindow.alpha = value;
@@ -233,7 +233,7 @@ class WindowUtil
 	 */
 	public static inline function setWindowPosition(x:Int, y:Int)
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		FakeWindow.externalWindowScript = true;
 		@:privateAccess
 		{
@@ -358,7 +358,7 @@ class WindowUtil
 	 */
 	public static function resetWindow()
 	{
-		#if (android || ios)
+		#if (android || ios || fakewindow)
 		FakeWindow.reset();
 		return;
 		#else
@@ -397,7 +397,7 @@ class WindowUtil
 		FlxG.stage.window.setIcon(Image.fromBytes(FunkinAssets.getBytes(path)));
 	}
 
-	#if (android || ios)
+	#if (android || ios || fakewindow)
 	static var __fakeWindowInit:Bool = initFakeWindow();
 	
 	static function initFakeWindow():Bool

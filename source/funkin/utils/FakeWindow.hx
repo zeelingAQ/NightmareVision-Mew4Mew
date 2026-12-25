@@ -1,6 +1,6 @@
 package funkin.utils;
 
-#if (android || ios)
+#if (android || ios || fakewindow)
 import flixel.FlxCamera;
 import flixel.FlxG;
 import flixel.system.scaleModes.BaseScaleMode;
@@ -287,7 +287,8 @@ class FakeWindow
 			return;
 		}
 
-		final a = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
+		// 窗口透明度在手机上没有等价物，一律按完全显示处理
+		final a = 1.0;
 
 		if (s == 1)
 		{
@@ -318,8 +319,10 @@ class FakeWindow
 		final ox:Float = 0;
 		final oy:Float = 0;
 
-		// 视口外的底色用纯黑，别用相机背幕——灰色/底色就是用户看到的「灰边」。
+		// 视口外的底色用纯黑，别用相机背幕——那层灰就是用户看到的「灰边」。
 		FlxG.cameras.bgColor = 0xFF000000;
+		if (Lib.current != null && Lib.current.stage != null && Lib.current.stage.color != 0xFF000000)
+			Lib.current.stage.color = 0xFF000000;
 
 		applyToCameras(s, ox, oy, a);
 		currentScale = s;
@@ -406,9 +409,10 @@ class FakeWindow
 			if (Math.abs(cam.x - cx) > 0.5) cam.x = cx;
 			if (Math.abs(cam.y - cy) > 0.5) cam.y = cy;
 
-			// 窗口透明度只作用在画面上
-			final newA = st.baseA * a;
-			if (Math.abs(cam.alpha - newA) > 0.001) cam.alpha = newA;
+			// 不要再把窗口透明度乘到相机 alpha 上！
+			// 模组有 setWindowAlpha(0.0001, 0) 这种段（桌面=整个窗口透明），
+			// 手机上照搬就是把游戏画面整块调看不见，只剩 HUD 和暂停菜单。
+			if (Math.abs(cam.alpha - st.baseA) > 0.001) cam.alpha = st.baseA;
 
 			st.s = s;
 			st.appliedZ = newZ;
