@@ -102,6 +102,8 @@ class ClientPrefs
 	@saveVar public static var mobilePauseButton:Bool = true;
 	// 手机端每个相机最多同时生效几个全屏 shader：0=全关 1=1 个(默认) 2=2 个 3=不限制
 	@saveVar public static var mobileShaderLimit:Int = 2;
+	// 屏上显示实时帧率（只在排查卡顿时开，默认关）
+	@saveVar public static var mobileShowFps:Bool = false;
 	#end
 	
 	@saveVar public static var opponentStrums:Bool = true;

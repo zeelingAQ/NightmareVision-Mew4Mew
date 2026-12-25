@@ -388,6 +388,9 @@ class PlayState extends MusicBeatState
 	private var charSelectPad:mobile.controls.MobileVirtualPad;
 	private var charSelectPadCam:FlxCamera;
 	private var charSelectMode:Bool = false;
+	private var fpsText:FlxText;
+	private var fpsAccum:Float = 0;
+	private var fpsFrames:Int = 0;
 	private var padBeforeCharSelect:mobile.controls.MobileVirtualPad;
 	#end
 	public var camGame:FlxCamera;
@@ -867,6 +870,17 @@ class PlayState extends MusicBeatState
 		#if mobile
 		// 换歌时把 shader 预算清零：相机销毁不会回调 removeShader，计数会一直涨
 		funkin.utils.ShaderBudget.resetBudget();
+
+		// 排查卡顿用的实时帧率（设置里默认关）
+		if (funkin.data.ClientPrefs.mobileShowFps)
+		{
+			fpsText = new FlxText(8, 8, 0, '', 20);
+			fpsText.setFormat(null, 20, 0xFF4CFF4C);
+			fpsText.cameras = [camHUD];
+			fpsText.scrollFactor.set();
+			fpsText.zIndex = 9999;
+			add(fpsText);
+		}
 		#end
 		
 		callHUDFunc(hud -> hud.cachePopUpScore());
@@ -1761,6 +1775,21 @@ class PlayState extends MusicBeatState
 	
 	override public function update(elapsed:Float):Void
 	{
+		#if mobile
+		if (fpsText != null)
+		{
+			fpsAccum += elapsed;
+			fpsFrames++;
+			if (fpsAccum >= 0.5)
+			{
+				fpsText.text = 'FPS ${Math.round(fpsFrames / fpsAccum)}';
+				fpsAccum = 0;
+				fpsFrames = 0;
+			}
+		}
+		#end
+
+		
 		if (cameraLerping && !inCutscene) FlxG.camera.followLerp = (.04 * cameraSpeed);
 		
 		if (generatedMusic && !endingSong && !isCameraOnForcedPos) moveCameraSection();

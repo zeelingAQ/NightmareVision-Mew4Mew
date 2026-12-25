@@ -34,6 +34,11 @@ class MobileOptionsSubState extends BaseOptionsMenu
 			'mobileShaderLimit', INT, 2);
 		addOption(option);
 
+		var option:Option = new Option('Show FPS',
+			"Draw the live frame rate in the top-left corner. Only useful when hunting a stutter - keep it off otherwise.",
+			'mobileShowFps', BOOL, false);
+		addOption(option);
+
 		super();
 	}
 }
