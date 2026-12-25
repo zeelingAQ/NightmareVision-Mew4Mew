@@ -125,9 +125,16 @@ class MobileKeyBridge
 		final buttons:Array<TouchButton> = Reflect.field(pad, 'buttons');
 		if (buttons == null) return null;
 
-		// gameX/gameY 是去掉 stage 缩放后的 FlxG 逻辑坐标，和 pad 按钮同一空间
-		final gx:Float = touch.gameX;
-		final gy:Float = touch.gameY;
+		// 必须用 stage 像素坐标再自己换算，不能用 touch.gameX/gameY：
+		// gameX/gameY 是相对 FlxG.camera(=camGame) 的坐标，假窗口把 camGame 缩放/居中之后
+		// 这个坐标就跟着变了，而按钮是画在不受缩放影响的 virtualPadCam 上 → 点哪都不对。
+		final stageW = (FlxG.stage != null) ? FlxG.stage.stageWidth : FlxG.width;
+		final stageH = (FlxG.stage != null) ? FlxG.stage.stageHeight : FlxG.height;
+		final kx = (stageW > 0) ? FlxG.width / stageW : 1;
+		final ky = (stageH > 0) ? FlxG.height / stageH : 1;
+
+		final gx:Float = touch.screenX * kx;
+		final gy:Float = touch.screenY * ky;
 
 		for (btn in buttons)
 		{
