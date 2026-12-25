@@ -801,17 +801,9 @@ class PlayState extends MusicBeatState
 
 		if (useDpad) addVirtualPad('NOTES_DPAD', 'A_B');
 
-		// 手机没有 ESC，给一个可见的暂停键（点一下开暂停菜单）
-		if (ClientPrefs.mobilePauseButton)
-		{
-			pauseButton = new PauseButton(0, 0, () -> {
-				if (!startedCountdown || !canPause || paused || endingSong || playbackRate <= 0) return;
-				openSubState(new PauseSubState());
-			});
-			// 不要塞进 camHUD：camHUD 会跟着假窗口一起缩，暂停键会被缩小、位置也偏。
-			// PauseButton 自己在构造里建了独立的全屏相机并注册成 exempt，用它自己的就好。
-			add(pauseButton);
-		}
+		// 原版那个右上角暂停键不再创建：
+		// 它打开的是原版暂停界面，歌曲还照常播（等于没暂停），而且和模组自己的暂停界面冲突。
+		// 暂停交给模组脚本自己的入口。
 		#end
 		
 		scripts.call('preNoteGeneration', []);

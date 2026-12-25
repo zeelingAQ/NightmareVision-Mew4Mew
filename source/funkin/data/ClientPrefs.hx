@@ -99,7 +99,9 @@ class ClientPrefs
 	#if mobile
 	@saveVar public static var invisibleHitbox:Bool = false;
 	@saveVar public static var mobileControlMode:String = 'Hitbox'; // Hitbox / D-Pad / Both
-	@saveVar public static var mobilePauseButton:Bool = true;
+	// 默认关：原版那个右上角暂停键点开的是原版暂停界面，歌曲还照样播，
+	// 起不到暂停作用，而且和模组自己的暂停界面打架。暂停交给模组。
+	@saveVar public static var mobilePauseButton:Bool = false;
 	// 手机端每个相机最多同时生效几个全屏 shader：0=全关 1=1 个(默认) 2=2 个 3=不限制
 	@saveVar public static var mobileShaderLimit:Int = 2;
 	// 屏上显示实时帧率（只在排查卡顿时开，默认关）
