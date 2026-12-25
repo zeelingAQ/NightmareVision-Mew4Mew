@@ -800,7 +800,8 @@ class PlayState extends MusicBeatState
 				if (!startedCountdown || !canPause || paused || endingSong || playbackRate <= 0) return;
 				openSubState(new PauseSubState());
 			});
-			pauseButton.cameras = [camHUD];
+			// 不要塞进 camHUD：camHUD 会跟着假窗口一起缩，暂停键会被缩小、位置也偏。
+			// PauseButton 自己在构造里建了独立的全屏相机并注册成 exempt，用它自己的就好。
 			add(pauseButton);
 		}
 		#end
@@ -861,9 +862,7 @@ class PlayState extends MusicBeatState
 		
 		scripts.call('onCreatePost', []);
 		
-		#if (android || ios)
-		funkin.mobile.ShadowDebug.init();
-		#end
+		// 左上角那行黄色调试文字已按要求移除
 		
 		callHUDFunc(hud -> hud.cachePopUpScore());
 		
@@ -1767,10 +1766,26 @@ class PlayState extends MusicBeatState
 		super.update(elapsed);
 		input.update();
 		
-		if (controls.PAUSE #if android || FlxG.android.justReleased.BACK #end && startedCountdown && canPause)
+		#if mobile
+		// 手机端 A 按钮映射的是 ENTER，而 Solo 键位表把 PAUSE 也绑在 ENTER 上：
+		// 选人 / 打歌时按一下 A 就会直接把暂停菜单叫出来。手机端一律只认屏幕上的暂停键
+		// 和安卓系统返回键，不吃键盘的 PAUSE。
+		#if android
+		final mobilePausePressed:Bool = FlxG.android.justReleased.BACK;
+		#else
+		final mobilePausePressed:Bool = false;
+		#end
+		if (mobilePausePressed && startedCountdown && canPause && playbackRate > 0 && !charSelectMode
+			&& !endingSong && !isDead)
 		{
 			if (scripts.call('onPause', []) != ScriptConstants.STOP_FUNC) openPauseMenu();
 		}
+		#else
+		if (controls.PAUSE && startedCountdown && canPause)
+		{
+			if (scripts.call('onPause', []) != ScriptConstants.STOP_FUNC) openPauseMenu();
+		}
+		#end
 		
 		if (canAccessEditors && !endingSong && !inCutscene)
 		{
@@ -1990,9 +2005,6 @@ class PlayState extends MusicBeatState
 
 		scripts.call('onUpdatePost', arg);
 		
-		#if (android || ios)
-		funkin.mobile.ShadowDebug.update();
-		#end
 	}
 	
 	#if mobile
