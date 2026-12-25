@@ -6,7 +6,6 @@ import flixel.FlxG;
 import flixel.system.scaleModes.BaseScaleMode;
 
 import funkin.backend.FunkinRatioScaleMode;
-import funkin.data.ClientPrefs;
 import flixel.util.FlxColor;
 import flixel.util.FlxDestroyUtil;
 import openfl.Lib;
@@ -254,18 +253,6 @@ class FakeWindow
 		// ① 把真实窗口压回满屏（脚本这一帧想写成什么样，由 forceFullWindow 在压回前记下）
 		forceFullWindow();
 		forceRatioScaleMode();
-
-		// 开关关掉时：真窗口照样压回满屏，但画面不缩、不偏移，就是普通满屏。
-		if (!ClientPrefs.mobileFakeWindow)
-		{
-			if (currentScale != 1)
-			{
-				restoreAllCameras();
-				currentScale = 1;
-			}
-			removeBackdrop();
-			return;
-		}
 
 		// ② 缩放：以满屏为 1。下限 0.45，再小画面和箭头都看不清了。
 		if (wantW <= 0)

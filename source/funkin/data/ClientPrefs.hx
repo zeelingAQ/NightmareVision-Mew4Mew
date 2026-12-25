@@ -99,9 +99,6 @@ class ClientPrefs
 	#if mobile
 	@saveVar public static var invisibleHitbox:Bool = false;
 	@saveVar public static var mobileControlMode:String = 'Hitbox'; // Hitbox / D-Pad / Both
-	/** 手机假窗口：默认关。关掉时 suki 这类「缩窗口」的歌在手机上就是普通满屏。 */
-	@saveVar public static var mobileFakeWindow:Bool = false;
-
 	// 默认关：原版那个右上角暂停键点开的是原版暂停界面，歌曲还照样播，
 	// 起不到暂停作用，而且和模组自己的暂停界面打架。暂停交给模组。
 	@saveVar public static var mobilePauseButton:Bool = false;

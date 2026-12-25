@@ -25,9 +25,8 @@ class MobileOptionsSubState extends BaseOptionsMenu
 			"If checked, the hitbox will become invisible.", 'invisibleHitbox', BOOL, false);
 		addOption(option);
 
-		var option:Option = new Option('Fake Window',
-			"Songs that shrink the desktop window (suki) get a shrunk picture on the phone instead.\nTurn this off if a song goes black or the picture disappears - it goes back to plain fullscreen.",
-			'mobileFakeWindow', BOOL, false);
+		var option:Option = new Option('Pause Button',
+			"Show a pause button in the top-right corner while playing.", 'mobilePauseButton', BOOL, true);
 		addOption(option);
 
 		var option:Option = new Option('Shader Level',
