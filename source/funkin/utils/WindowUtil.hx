@@ -248,6 +248,30 @@ class WindowUtil
 	 * @param x The target `x` coordinate.
 	 * @param y The target `y` coordinate.
 	 */
+	/**
+	 * 手机端 = 窗口几何由假窗口负责，脚本不要再直接写原生窗口。
+	 * 给 content 脚本（suki/window.hx）用来分两条线走。
+	 */
+	#if (android || ios)
+	public static var isMobile:Bool = true;
+	#else
+	public static var isMobile:Bool = false;
+	#end
+
+	/**
+	 * 脚本要的窗口尺寸。手机端只记下来交给假窗口，桌面端才真的改窗口。
+	 */
+	public static function setWindowSize(width:Int, height:Int):Void
+	{
+		#if (android || ios || fakewindow)
+		FakeWindow.noteWindowSize(width, height);
+		FakeWindow.apply();
+		#else
+		FlxG.stage.window.width = width;
+		FlxG.stage.window.height = height;
+		#end
+	}
+
 	public static inline function setWindowPosition(x:Int, y:Int)
 	{
 		#if (android || ios || fakewindow)

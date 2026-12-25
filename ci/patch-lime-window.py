@@ -57,6 +57,23 @@ pairs = [
 		#end
 
 		__backend.move(x, y);"""),
+    ("""	@:noCompletion private function set_fullscreen(value:Bool):Bool
+	{
+		return __fullscreen = __backend.setFullscreen(value);
+	}""",
+     """	@:noCompletion private function set_fullscreen(value:Bool):Bool
+	{
+		#if (android || ios)
+		if (geometryHook != null)
+		{
+			// 手机上永远保持全屏。模组每帧写 false 会让系统反复重建 surface：
+			// 画面一帧在重建中的表面上渲染 → 全黑，屏幕边缘还会露出窗口外的灰带。
+			return __fullscreen = true;
+		}
+		#end
+
+		return __fullscreen = __backend.setFullscreen(value);
+	}"""),
     ("""	public function resize(width:Int, height:Int):Void
 	{
 """,

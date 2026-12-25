@@ -203,6 +203,22 @@ class FakeWindow
 	/** 已经给 lime 的 Window 装过尺寸/位置钩子。 */
 	static var hookInstalled:Bool = false;
 
+	/** 供 WindowUtil 转交「脚本想让窗口多大」，只记录，不碰原生窗口。 */
+	public static function noteWindowSize(w:Int, h:Int):Void
+	{
+		if (w > 0)
+		{
+			wantW = w;
+			hasWantSize = true;
+		}
+		if (h > 0)
+		{
+			wantH = h;
+			hasWantSize = true;
+		}
+		externalWindowScript = true;
+	}
+
 	/** 供 WindowUtil 转交「脚本想让窗口去哪」，不直接碰原生窗口。 */
 	public static function noteWindowMove(x:Int, y:Int):Void
 	{
