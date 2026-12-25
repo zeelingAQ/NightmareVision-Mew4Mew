@@ -21,9 +21,27 @@ class WindowUtil
 	 */
 	public static var monitorResolutionHeight(get, never):Float;
 	
-	static function get_monitorResolutionWidth():Float return FlxG.stage.window.display.bounds.width;
+	static function get_monitorResolutionWidth():Float
+	{
+		final b = FlxG.stage.window.display.bounds;
+		// 安卓上 display.bounds 常常还是竖屏的（宽 < 高），拿来当「屏幕宽」会把窗口算错。
+		// 横屏游戏一律取长边当宽。
+		#if (android || ios)
+		return Math.max(b.width, b.height);
+		#else
+		return b.width;
+		#end
+	}
 	
-	static function get_monitorResolutionHeight():Float return FlxG.stage.window.display.bounds.height;
+	static function get_monitorResolutionHeight():Float
+	{
+		final b = FlxG.stage.window.display.bounds;
+		#if (android || ios)
+		return Math.min(b.width, b.height);
+		#else
+		return b.height;
+		#end
+	}
 	
 	public static var defaultAppTitle(get, never):String;
 	
@@ -38,8 +56,13 @@ class WindowUtil
 	static inline function get_windowWidth():Int
 	{
 		#if (android || ios)
-		final w = FlxG.stage.window.width;
-		return w > 0 ? w : Std.int(FlxG.stage.window.display.bounds.width);
+		// 模组的 window.hx 用 `get_windowWidth() / 1.33` 算默认窗口宽（≈ 屏宽的 3/4）。
+		// 手机上必须给**手机屏幕的宽**（横屏取长边），否则算出来的是桌面尺寸，窗口比例全错。
+		final b = FlxG.stage.window.display.bounds;
+		final w = Math.max(b.width, b.height);
+		if (w > 0) return Std.int(w);
+		final ww = FlxG.stage.window.width;
+		return ww > 0 ? Std.int(ww) : Std.int(FlxG.stage.stageWidth);
 		#else
 		return FlxG.stage.window.width;
 		#end
@@ -53,8 +76,11 @@ class WindowUtil
 	static inline function get_windowHeight():Int
 	{
 		#if (android || ios)
-		final h = FlxG.stage.window.height;
-		return h > 0 ? h : Std.int(FlxG.stage.window.display.bounds.height);
+		final b = FlxG.stage.window.display.bounds;
+		final h = Math.min(b.width, b.height);
+		if (h > 0) return Std.int(h);
+		final wh = FlxG.stage.window.height;
+		return wh > 0 ? Std.int(wh) : Std.int(FlxG.stage.stageHeight);
 		#else
 		return FlxG.stage.window.height;
 		#end
