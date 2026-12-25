@@ -317,10 +317,12 @@ class FakeWindow
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 
-		// 模组用 `get_windowWidth() / 1.33` 算默认窗口宽，手机上现在给的是手机屏宽，
-		// 算出来就是屏宽的 3/4（≈0.75），跟桌面观感一致。只封顶到 0.80，防止某些段落写满屏。
-		if (s > 0.80) s = 0.80;
+		// 先判「就是满屏」，再谈封顶——顺序反过来的话 s=1 会先被压成 0.80，
+		// 于是没有窗口演出的段落也永远停在缩小的状态（上一版画面只剩几条色带就是这么来的）。
 		if (s > 0.995) s = 1;
+		// 模组用 `get_windowWidth() / 1.33` 算默认窗口宽，手机上给的是手机屏宽，
+		// 算出来就是屏宽的 3/4（≈0.75），跟桌面观感一致。封顶 0.80 防止某些段落写满屏。
+		else if (s > 0.80) s = 0.80;
 		// 缩放下限：再小箭头和判定就点不准了
 		if (s < 0.60) s = 0.60;
 
@@ -336,9 +338,6 @@ class FakeWindow
 			return;
 		}
 
-		// 窗口透明度在手机上没有等价物，一律按完全显示处理
-		final a = 1.0;
-
 		if (s == 1)
 		{
 			if (currentScale != 1)
@@ -352,33 +351,15 @@ class FakeWindow
 			return;
 		}
 
-		// ③ 位置：居中由 applyToCameras 里的 x/y 偏移保证（Flixel 的 zoom 锚在视口左上角），
-		//    这里只算出脚本给的窗口位移（相对进曲时的位置），并夹在屏幕内。
-		if (!hasBase)
-		{
-			hasBase = true;
-			baseX = wantX;
-			baseY = wantY;
-		}
-
-		// 窗口位置：脚本里的 x/y 是「窗口左上角的屏幕坐标」，居中值不是 0。
-		// 所以先减掉居中位置，剩下的才是真正的位移；这个位移**不做裁剪**，
-		// Suki 有几次故意把窗口甩出屏幕的设计（104/544/664 拍），夹住就会卡在边缘。
-		final kx = FlxG.width / dispW;
-		final ky = FlxG.height / dispH;
-
-		final centerX = (dispW - wantW) * 0.5;
-		final centerY = (dispH - wantH) * 0.5;
-
-		final ox:Float = hasWantX ? (wantX - centerX) * kx : 0;
-		final oy:Float = hasWantY ? (wantY - centerY) * ky : 0;
-
+		// ③ 位置：一律居中（桌面原版那个窗口就是居中的）。
+		//    脚本写的 window.x/y 在手机上没有对应物，只当演出信号，不真的挪画面。
 		// 视口外的底色用纯黑，别用相机背幕——那层灰就是用户看到的「灰边」。
 		FlxG.cameras.bgColor = 0xFF000000;
 		if (Lib.current != null && Lib.current.stage != null && Lib.current.stage.color != 0xFF000000)
 			Lib.current.stage.color = 0xFF000000;
 
-		applyToCameras(s, ox, oy, a);
+		ensureBackdrop();
+		applyToCameras(s);
 		currentScale = s;
 	}
 
@@ -415,11 +396,13 @@ class FakeWindow
 	}
 
 	/**
-	 * 只改 `zoom` 与 `x/y`，**不动视口大小**。
-	 * 之前同时缩了 width/height 和 zoom，等于缩两次：画面变很小、只占屏幕一角（看着像贴左上），
-	 * 周围露底色。现在视口永远满屏，内容以屏幕中心缩小，四周是黑 backdrop。
+	 * 视口和 zoom **同步**缩到 s，再把视口摆到屏幕正中。
+	 *
+	 * 只缩 zoom 不缩视口的话，内容占视口的 s，剩下 1-s 露出该相机自己的 bgColor——
+	 * 四个角色相机各露一条，屏幕上就是几条竖色带（上一版就是这个画面）。
+	 * 视口也缩到 s，zoom=s 的内容正好填满视口，四周只剩 backdrop 的纯黑。
 	 */
-	static function applyToCameras(s:Float, ox:Float, oy:Float, a:Float):Void
+	static function applyToCameras(s:Float):Void
 	{
 		// 直接遍历，不每帧 copy：每秒 60 次数组分配在手机上也是白给 GC 的活
 		final list = FlxG.cameras.list;
@@ -446,20 +429,29 @@ class FakeWindow
 					s: 1
 				};
 				state.set(cam, st);
-
 			}
 
-			// 模组自己可能改了 zoom（FNF 每拍的 camZooming 都会改），先还原成「模组想要的值」
-			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
+			// 模组自己会改 zoom（FNF 每拍的 camZooming）和视口尺寸：先反推成「模组想要的值」。
+			// 但「等于我们写回去的原始值」要排除掉，否则那是我方写入，会被当成脚本意图越缩越小。
+			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001 && Math.abs(cam.zoom - st.baseZ) > 0.0001)
+				st.baseZ = cam.zoom / st.s;
+			if (cam.width != st.appliedW && Math.abs(cam.width - st.baseW) > 0.5)
+				st.baseW = cam.width / st.s;
+			if (cam.height != st.appliedH && Math.abs(cam.height - st.baseH) > 0.5)
+				st.baseH = cam.height / st.s;
 
 			final newZ = st.baseZ * s;
-			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
+			final newW = Math.round(st.baseW * s);
+			final newH = Math.round(st.baseH * s);
 
-			// zoom 的锚点是相机视口的左上角，不是中心。视口仍按满屏算（不动 width/height），
-			// 所以把 x/y 顶到 (屏宽 - 屏宽*s)/2 上，画面才会真正居中；否则内容贴左上、
-			// 右下露出背景（用户看到的那圈灰边就是这么来的）。
-			final cx = st.baseX + (cam.width - cam.width * s) * 0.5 + ox;
-			final cy = st.baseY + (cam.height - cam.height * s) * 0.5 + oy;
+			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
+			if (cam.width != newW) cam.width = newW;
+			if (cam.height != newH) cam.height = newH;
+
+			// 视口缩到 W*s 之后，左上角要落在屏幕正中：(屏宽 - 视口宽) / 2。
+			// 统一摆到同一点，四个角色相机才会叠在一起；各按自己的 baseX 摆就会错位成竖条。
+			final cx = (FlxG.width - newW) * 0.5;
+			final cy = (FlxG.height - newH) * 0.5;
 			if (Math.abs(cam.x - cx) > 0.5) cam.x = cx;
 			if (Math.abs(cam.y - cy) > 0.5) cam.y = cy;
 
@@ -468,8 +460,8 @@ class FakeWindow
 
 			st.s = s;
 			st.appliedZ = newZ;
-			st.appliedW = Std.int(cam.width);
-			st.appliedH = Std.int(cam.height);
+			st.appliedW = newW;
+			st.appliedH = newH;
 		}
 	}
 
@@ -486,6 +478,8 @@ class FakeWindow
 			if (!cam.exists || FlxG.cameras.list.indexOf(cam) == -1) continue;
 
 			cam.zoom = st.baseZ;
+			cam.width = Math.round(st.baseW);
+			cam.height = Math.round(st.baseH);
 			cam.x = st.baseX;
 			cam.y = st.baseY;
 			cam.alpha = st.baseA;
