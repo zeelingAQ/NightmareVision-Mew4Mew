@@ -203,6 +203,16 @@ class FakeWindow
 	/** 已经给 lime 的 Window 装过尺寸/位置钩子。 */
 	static var hookInstalled:Bool = false;
 
+	/** 供 WindowUtil 转交「脚本想让窗口去哪」，不直接碰原生窗口。 */
+	public static function noteWindowMove(x:Int, y:Int):Void
+	{
+		wantX = x;
+		wantY = y;
+		hasWantX = true;
+		hasWantY = true;
+		externalWindowScript = true;
+	}
+
 	/**
 	 * 让 lime 的 Window 在 Android 上根本不去改原生窗口。
 	 * 脚本（suki/window.hx）每帧写 `window.width/height/x/y`，原本会真的调 native 把

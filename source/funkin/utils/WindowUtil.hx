@@ -252,11 +252,7 @@ class WindowUtil
 	{
 		#if (android || ios || fakewindow)
 		// 不碰原生窗口：位置只交给假窗口用（写进去会让 Android 上窗口整体偏移，露出灰边）
-		FakeWindow.externalWindowScript = true;
-		FakeWindow.wantX = x;
-		FakeWindow.wantY = y;
-		FakeWindow.hasWantX = true;
-		FakeWindow.hasWantY = true;
+		FakeWindow.noteWindowMove(x, y);
 		FakeWindow.apply();
 		#else
 		FlxG.stage.window.x = x;
