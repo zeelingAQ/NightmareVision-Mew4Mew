@@ -9,6 +9,7 @@ import funkin.backend.FunkinRatioScaleMode;
 import flixel.util.FlxColor;
 import flixel.util.FlxDestroyUtil;
 import openfl.Lib;
+import lime.ui.Window;
 import openfl.events.Event;
 
 /**
@@ -176,6 +177,13 @@ class FakeWindow
 		final h = (fullH > 0) ? fullH : Std.int(win.height);
 		if (w <= 0 || h <= 0) return;
 
+		// 钩子装好之后原生窗口压根不会被改，这里只守住 fullscreen 这一项。
+		if (hookInstalled)
+		{
+			if (!win.fullscreen) win.fullscreen = true;
+			return;
+		}
+
 		// 脚本会每帧写 `fullscreen = false`（桌面版就是靠这个把窗口变成可拖的小窗）。
 		// 手机上这句一执行，应用就真的退出全屏：系统重新布局、画面缩到一角、四周全是黑边，
 		// 看起来就是「什么都看不见」。所以这里每帧强制拉回全屏。
@@ -245,9 +253,56 @@ class FakeWindow
 		removeBackdrop();
 	}
 
+	/** 已经给 lime 的 Window 装过尺寸/位置钩子。 */
+	static var hookInstalled:Bool = false;
+
+	/**
+	 * 让 lime 的 Window 在 Android 上根本不去改原生窗口。
+	 * 脚本（suki/window.hx）每帧写 `window.width/height/x/y`，原本会真的调 native 把
+	 * surface 缩小并挪位，屏幕边沿露出窗口外面的东西 —— 那条灰边就是这么来的。
+	 * 这里把写入变成「只记下来给假窗口用」，原生窗口一次都不动。
+	 */
+	public static function installGeometryHook():Void
+	{
+		#if (android || ios)
+		if (hookInstalled || FlxG.stage == null || FlxG.stage.window == null) return;
+		var win = FlxG.stage.window;
+		@:privateAccess
+		{
+			Window.geometryHook = {
+				resize: function(w:Int, h:Int)
+				{
+					if (w > 0)
+					{
+						wantW = w;
+						hasWantSize = true;
+					}
+					if (h > 0)
+					{
+						wantH = h;
+						hasWantSize = true;
+					}
+					externalWindowScript = true;
+				},
+				move: function(x:Int, y:Int)
+				{
+					wantX = x;
+					wantY = y;
+					hasWantX = true;
+					hasWantY = true;
+					externalWindowScript = true;
+				}
+			};
+		}
+		hookInstalled = true;
+		#end
+	}
+
 	/** 把「想要的窗口几何」投射到相机上。 */
 	public static function apply():Void
 	{
+		installGeometryHook();
+
 		if (FlxG.game == null) return;
 
 		final stage = (Lib.current != null) ? Lib.current.stage : null;

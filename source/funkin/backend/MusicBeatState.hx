@@ -46,6 +46,9 @@ class MusicBeatState extends FlxUIState
 
 		#if mobile
 		mobile.MobileKeyBridge.init();
+		#if mobile
+		funkin.utils.FakeWindow.installGeometryHook();
+		#end
 
 		// 像素风 + 手机上做抗锯齿是白烧 GPU：贴图放大的边缘每帧都要滤一遍。
 		// 关掉以后画面更「锐」，帧率也更稳。

@@ -251,12 +251,12 @@ class WindowUtil
 	public static inline function setWindowPosition(x:Int, y:Int)
 	{
 		#if (android || ios || fakewindow)
+		// 不碰原生窗口：位置只交给假窗口用（写进去会让 Android 上窗口整体偏移，露出灰边）
 		FakeWindow.externalWindowScript = true;
-		@:privateAccess
-		{
-			FlxG.stage.window.__x = x;
-			FlxG.stage.window.__y = y;
-		}
+		FakeWindow.wantX = x;
+		FakeWindow.wantY = y;
+		FakeWindow.hasWantX = true;
+		FakeWindow.hasWantY = true;
 		FakeWindow.apply();
 		#else
 		FlxG.stage.window.x = x;
