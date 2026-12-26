@@ -243,12 +243,19 @@ class FakeWindow
 		// 整个界面就跟着缩进去、按键也就对不上位置。子状态本来也不该跟游戏内容一起缩。
 		if (FlxG.state != null && FlxG.state.subState != null)
 		{
-			if (currentScale != 1)
+			// 只认暂停 / 死亡这两个界面。
+			// 不能写「只要有 substate 就还原」—— PlayState 在正常游玩时也挂着 substate，
+			// 那样每帧都会还原相机并直接 return，整首歌彻底不窗口化（实测就是满高 16:9 + 两侧黑边）。
+			final cn:String = Type.getClassName(Type.getClass(FlxG.state.subState));
+			if (cn != null && (cn.indexOf('PauseSubState') != -1 || cn.indexOf('GameOverSubState') != -1))
 			{
-				restoreAllCameras();
-				currentScale = 1;
+				if (currentScale != 1)
+				{
+					restoreAllCameras();
+					currentScale = 1;
+				}
+				return;
 			}
-			return;
 		}
 
 		installGeometryHook();
