@@ -251,8 +251,11 @@ class MobileKeyBridge
 		if (muteFrames > 0)
 		{
 			muteFrames--;
-			releaseAll();
-			clearTouches();
+			// 只吞掉「刚按下」，不能整段 return：暂停界面刚弹出的这几帧里
+			// 手指正按在 A/B 上，全 return 就等于把这次按下彻底丢掉，
+			// 用户看到的就是「暂停之后按键只灵一次、之后全废」。
+			for (touch in FlxG.touches.justReleased())
+				releaseTouch(touch.touchPointID);
 			return;
 		}
 

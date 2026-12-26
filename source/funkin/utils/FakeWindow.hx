@@ -398,13 +398,8 @@ class FakeWindow
 				if (Math.abs(cam.alpha - targetA) > 0.001) cam.alpha = targetA;
 			}
 
-			if (!isContent)
-			{
-				// 免缩放，但跟着窗口位移（HUD 不跟着走会像没动）
-				if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
-				if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
-				continue;
-			}
+			// camHUD / camOther 也要跟内容一起缩：桌面原版窗口缩小时，
+			// 分数、血条、箭头都在窗口里面跟着缩。只有触控按键那一层不缩（exempt）。
 
 			// 视口 + zoom 同步缩，和 v1 一致
 			final newZ = st.baseZ * s;
