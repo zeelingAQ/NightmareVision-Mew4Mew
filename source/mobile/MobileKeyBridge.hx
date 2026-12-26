@@ -215,13 +215,13 @@ class MobileKeyBridge
 		}
 		if (t != null)
 		{
-			FlxG.mouse.x = t.x;
-			FlxG.mouse.y = t.y;
+			// setGlobalScreenPositionUnsafe 是 Flixel 给「模拟指针位置」的官方入口，
+			// 收的是窗口像素，和 FlxTouch.screenX/Y 同一坐标系。
+			FlxG.mouse.setGlobalScreenPositionUnsafe(t.screenX, t.screenY);
 		}
 		else
 		{
-			FlxG.mouse.x = -100000;
-			FlxG.mouse.y = -100000;
+			FlxG.mouse.setGlobalScreenPositionUnsafe(-100000, -100000);
 		}
 	}
 
