@@ -200,12 +200,43 @@ class MobileKeyBridge
 		return null;
 	}
 
+	/** 把 FlxG.mouse 的位置同步到当前手指（都是窗口像素）。 */
+	static function syncMouseToTouch():Void
+	{
+		final list = FlxG.touches.list;
+		var t:FlxTouch = null;
+		for (touch in list)
+		{
+			if (touch != null && touch.pressed)
+			{
+				t = touch;
+				break;
+			}
+		}
+		if (t != null)
+		{
+			FlxG.mouse.screenX = t.screenX;
+			FlxG.mouse.screenY = t.screenY;
+		}
+		else
+		{
+			FlxG.mouse.screenX = -100000;
+			FlxG.mouse.screenY = -100000;
+		}
+	}
+
 	static function sync():Void
 	{
 		// MobileUtil.updateInputMethod 会把「keys 有变化」判成键盘操作，然后隐藏整套按键。
 		// 我们本来就在往 keys 里写，所以每帧压回触屏。
 		@:privateAccess
 		MobileUtil.isTouchActive = true;
+
+		// 安卓上 FlxG.mouse 不会跟着手指走：lime 把触摸派发成 mouse 事件，位置却没更新，
+		// 鼠标就停在上一次的位置。主菜单那只猫的判定是 FlxG.mouse.overlaps(pink)，
+		// 鼠标恰好停在猫身上，于是「按任何地方」都被判成点到了猫 —— 按一次 A 就弹一次彩蛋。
+		// 这里每帧把鼠标钉到第一根手指上；没有手指就挪到屏幕外，让 overlaps 必然失败。
+		syncMouseToTouch();
 
 		if (muteFrames > 0)
 		{

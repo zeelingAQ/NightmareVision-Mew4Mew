@@ -138,7 +138,13 @@ class FakeWindow
 
 		installGeometryHook();
 
-		Lib.current.stage.addEventListener(Event.ENTER_FRAME, _ -> apply());
+		// 关键：apply 必须跑在**相机 update 之后**。
+		// 以前挂在 ENTER_FRAME 上，比 FlxCamera.update 早，而 camGame 是
+		// `FlxG.camera.follow(camFollow, LOCKON)` 的（PlayState 第 772 行），follow 每帧
+		// 重算视口位置 —— 我们刚写进去的 cam.x / cam.y 当场被覆盖回居中。
+		// 表现就是：缩放生效（follow 不写 zoom），但窗口永远居中、位移怎么改都不动。
+		// postUpdate 在 state.update（含相机 follow）之后、绘制之前，写进去就生效。
+		FlxG.signals.postUpdate.add(apply);
 
 		// 渲染前再压一次真实窗口尺寸，避免「脚本刚写完就被拿去渲染」那一帧漏出去
 		FlxG.signals.postUpdate.add(forceFullWindow);
@@ -341,9 +347,14 @@ class FakeWindow
 		{
 			if (cam == null) continue;
 			if (cam == backdrop) continue;
-			final isExempt = exempt.indexOf(cam) != -1;
+			// 白名单，不是黑名单：只有「内容相机」会被缩，camHUD/camOther 只跟随位移，
+			// 其它一切相机（hitbox、虚拟键、暂停界面、选人、后台）**一律不碰**。
+			// 之前的写法是「注册过豁免的才跳过」，漏掉一个 —— 比如暂停界面重建相机、
+			// 选人临时挂的 pad 相机 —— 那个相机就整块跟着缩了，按键也跟着错位。
+			final isContent = (cam == FlxG.camera);
+			final isFollow = (follow.indexOf(cam) != -1);
+			if (!isContent && !isFollow) continue;
 			final isAlphaExempt = alphaExempt.indexOf(cam) != -1;
-			if (isExempt && isAlphaExempt) continue;
 
 			var st = state.get(cam);
 			if (st == null)
@@ -373,7 +384,7 @@ class FakeWindow
 				if (Math.abs(cam.alpha - targetA) > 0.001) cam.alpha = targetA;
 			}
 
-			if (isExempt)
+			if (!isContent)
 			{
 				// 不缩放，但跟着窗口位移（否则窗口甩出去的时候 HUD 纹丝不动，看着就像没跟着走）
 				if (follow.indexOf(cam) != -1)
