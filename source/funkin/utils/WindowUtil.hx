@@ -94,12 +94,16 @@ class WindowUtil
 	static inline function get_windowX():Int
 	{
 		#if (android || ios || fakewindow)
-		// 手机上窗口永远满屏，x 恒为 0；但模组用 get_windowX() 当「窗口居中时的位置」来当基准，
-		// 直接给 0 会让它把画面整体推到左上。这里返回桌面语义下的居中 x：
-		// 窗口宽按屏宽 / 1.33（模组 window.hx 就是这么算的），居中即 (屏宽 - 窗口宽) / 2。
+		// 手机上窗口永远满屏，x 恒为 0；但模组用 get_windowX() 当「窗口居中时的位置」做基准。
+		//
+		// 单位要对齐：window.hx 里写的是 `DefaultWinX = get_windowX() * 1.33`，
+		// 也就是说它期望这里返回的是**逻辑像素**（乘回 1.33 之后才是屏幕像素空间，
+		// 那个空间里屏宽是 2400、窗口宽是 2400/1.33≈1805）。
+		// 之前这里直接返回屏幕像素的居中值（≈298），脚本再乘 1.33 得到 396，
+		// 比真正的居中 x（298）右了 98 像素 —— 所有以它为基准的位移都整体偏右。
 		final bb = FlxG.stage.window.display.bounds;
 		final dw = Math.max(bb.width, bb.height);
-		return Std.int((dw - dw / 1.33) * 0.5);
+		return Std.int((dw - dw / 1.33) * 0.5 / 1.33);
 		#else
 		return FlxG.stage.window.x;
 		#end

@@ -223,16 +223,6 @@ class FakeWindow
 		if (s > 0.995) s = 1;
 		if (s < 0.5) s = 0.5;
 
-		if (s == 1)
-		{
-			if (currentScale != 1)
-			{
-				restoreAllCameras();
-				currentScale = 1;
-			}
-			return;
-		}
-
 		// ③ 位置：基准是「窗口居中」，脚本给的 x/y 是窗口左上角的屏幕坐标，
 		//    减去居中的左上角 (屏宽-窗宽)/2 之后才是真正的位移。
 		//    不夹在屏幕内：Suki 有几段是故意把窗口甩到屏幕外面再拉回来的，夹住就看不到轨迹了。
@@ -246,6 +236,19 @@ class FakeWindow
 
 		final ox:Float = (FlxG.width - boxW) * 0.5 + (wantX - centerX) * kx;
 		final oy:Float = (FlxG.height - boxH) * 0.5 + (wantY - centerY) * ky;
+
+		// 满屏且没有位移 = 就是普通状态，相机还原成原样
+		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，
+		//   那样位置动画会被这段短路整个吞掉，实机上就是「原版从屏幕外滑进来的段落没有了」。）
+		if (s == 1 && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5)
+		{
+			if (currentScale != 1)
+			{
+				restoreAllCameras();
+				currentScale = 1;
+			}
+			return;
+		}
 
 		ensureBackdrop();
 		applyToCameras(s, ox, oy);
