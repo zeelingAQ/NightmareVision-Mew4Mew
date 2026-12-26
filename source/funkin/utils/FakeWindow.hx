@@ -288,8 +288,10 @@ class FakeWindow
 		if (backdrop != null)
 		{
 			if (FlxG.cameras.list.indexOf(backdrop) == -1) FlxG.cameras.insert(backdrop, 0, false);
-			backdrop.width = FlxG.width;
-			backdrop.height = FlxG.height;
+			// 一定要判等：FlxCamera 的 width/height setter 会重建整块 render target，
+			// 每帧无条件赋值等于每帧重建一次 2400x1080 的画布。
+			if (backdrop.width != FlxG.width) backdrop.width = FlxG.width;
+			if (backdrop.height != FlxG.height) backdrop.height = FlxG.height;
 			return;
 		}
 
@@ -347,8 +349,11 @@ class FakeWindow
 
 			if (isExempt) continue;
 
-			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改），先还原成「模组想要的值」
-			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
+			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改）。
+			// 但**只在没在缩放的时候**跟随它：窗口期如果还跟随，等于每帧把「我们乘过 s 的 zoom」
+			// 当成模组的新意图、再除一次 s 当基准，缩放会被自己逐帧抵消掉，
+			// 画面不缩却还在偏移 —— 表现就是内容往一边飘、另一半全黑。
+			if (st.s >= 0.999 && Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom;
 
 			final newZ = st.baseZ * s;
 			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
