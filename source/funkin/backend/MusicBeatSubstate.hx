@@ -24,6 +24,25 @@ class MusicBeatSubstate extends FlxSubState
 		super();
 	}
 	
+	#if mobile
+	/**
+	 * 子类（PauseSubState 等）会在 `addVirtualPadCamera()` 之后写 `cameras = [cam]`，
+	 * 而 FlxGroup 的 cameras setter 在「只有一个相机」时会把**成员**的相机一起替换掉 ——
+	 * virtualPad / hitbox 就被绑到了那个会被假窗口缩放、位移的 cam 上：
+	 * 按钮画出来的位置和判定用的位置对不上，表现就是「暂停界面按键按不动」。
+	 * 这里在 create 收尾时再钉一次，让按键回到自己那台不打折的相机上。
+	 */
+	override public function create():Void
+	{
+		super.create();
+
+		#if (android || ios)
+		if (virtualPad != null && virtualPadCam != null) virtualPad.cameras = [virtualPadCam];
+		if (hitbox != null && hitboxCam != null) hitbox.cameras = [hitboxCam];
+		#end
+	}
+	#end
+
 	private var curSection:Int = 0;
 	private var stepsToDo:Int = 0;
 	
