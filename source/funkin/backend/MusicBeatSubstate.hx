@@ -58,6 +58,9 @@ class MusicBeatSubstate extends FlxSubState
 
 		hitboxCam = new FlxCamera();
 		hitboxCam.bgColor.alpha = 0;
+		// 判定区本来就不画（hitbox.visible 一直是 false），相机不参与渲染能省掉每帧一次全屏填充。
+		// 触摸判定是我们自己按矩形算的，不依赖这个相机吐像素。
+		hitboxCam.visible = false;
 		FlxG.cameras.add(hitboxCam, DefaultDrawTarget);
 
 		#if (android || ios)
