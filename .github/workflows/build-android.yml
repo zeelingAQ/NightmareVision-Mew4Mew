@@ -182,7 +182,7 @@ jobs:
           TAG="content-mew4mew-v1"
           API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/$TAG"
           AID=$(curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" "$API" \
-            | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['id'] for a in d.get('assets',[]) if a['name'].startswith('content-')), ''))")
+            | python3 -c "import sys,json; d=json.load(sys.stdin); print(next((a['id'] for a in d.get('assets',[]) if a['name'].startswith('content')), ''))")
           test -n "$AID" || { echo "找不到 content 附件"; exit 1; }
           curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/octet-stream" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/$AID" -o /tmp/content.zip
