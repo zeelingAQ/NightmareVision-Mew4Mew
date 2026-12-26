@@ -425,6 +425,12 @@ class ClientPrefs
 			FlxG.save.data.androidShaderOff = true;
 			FlxG.save.flush();
 		}
+
+		// 假窗口是手机移植的核心演出，不是可选项。
+		// 这个开关在 Options 里可见，只要有人在老版本里关过一次，存档就一直是 false，
+		// suki 的 window.hx 里 `if (ClientPrefs.windowEffects)` 整段不执行 ——
+		// 窗口不上报、引擎每帧还原、整首歌既不缩也不动，而且改多少代码都不会有反应。
+		windowEffects = true;
 		#end
 		
 		var save:FlxSave = new FlxSave();

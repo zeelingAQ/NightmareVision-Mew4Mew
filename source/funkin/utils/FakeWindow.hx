@@ -61,6 +61,10 @@ class FakeWindow
 	/** 上一帧生效的缩放。 */
 	static var currentScale:Float = 1;
 
+	/** 一次性定位用的状态串：只在暂停界面显示，不常驻屏幕。定位完可以整段删掉。 */
+	public static var diag:String = '';
+	static var diagTick:Int = 0;
+
 	/** 引擎启动时用的比例模式，模组改掉 scaleMode 后用它还原。 */
 	static var savedScaleMode:BaseScaleMode = null;
 
@@ -229,6 +233,7 @@ class FakeWindow
 		// 底下那些 forceFullWindow / 读 display.bounds 都是原生调用，没必要每首歌每帧都跑。
 		if (!externalWindowScript)
 		{
+			diag = 'A 无脚本上报';
 			if (currentScale != 1)
 			{
 				restoreAllCameras();
@@ -246,6 +251,7 @@ class FakeWindow
 			// 只认暂停 / 死亡这两个界面。
 			// 不能写「只要有 substate 就还原」—— PlayState 在正常游玩时也挂着 substate，
 			// 那样每帧都会还原相机并直接 return，整首歌彻底不窗口化（实测就是满高 16:9 + 两侧黑边）。
+			diag = 'B 子状态';
 			final cn:String = Type.getClassName(Type.getClass(FlxG.state.subState));
 			if (cn != null && (cn.indexOf('PauseSubState') != -1 || cn.indexOf('GameOverSubState') != -1))
 			{
@@ -323,6 +329,7 @@ class FakeWindow
 		//   那样位置动画会被这段短路整个吞掉，实机上就是「原版从屏幕外滑进来的段落没有了」。）
 		if (s == 1 && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5 && alpha >= 0.999)
 		{
+			diag = 'C 满屏';
 			if (currentScale != 1)
 			{
 				restoreAllCameras();
@@ -334,6 +341,17 @@ class FakeWindow
 		ensureBackdrop();
 		applyToCameras(s, ox, oy, alpha);
 		currentScale = s;
+
+		if ((diagTick++ % 15) == 0)
+		{
+			final z:Float = (FlxG.camera != null) ? FlxG.camera.zoom : -1;
+			diag = 'OK want=' + Std.int(wantW) + 'x' + Std.int(wantH)
+				+ ' s=' + (Math.round(s * 1000) / 1000)
+				+ ' ox=' + Std.int(ox) + ' oy=' + Std.int(oy)
+				+ ' flx=' + FlxG.width + 'x' + FlxG.height
+				+ ' cams=' + FlxG.cameras.list.length
+				+ ' z=' + (Math.round(z * 1000) / 1000);
+		}
 	}
 
 	static function ensureBackdrop():Void

@@ -164,6 +164,12 @@ class PauseSubState extends MusicBeatSubstate
 		debugTxt.borderSize = 2;
 		debugTxt.screenCenter(Y);
 		add(debugTxt);
+
+		#if (android || ios)
+		// 临时定位用：把假窗口此刻的状态显示在暂停界面顶部，不常驻屏幕，定位完删掉。
+		debugTxt.setPosition(8, 4);
+		debugTxt.text = funkin.utils.FakeWindow.diag;
+		#end
 		
 		#if mobile
 		addVirtualPad(PlayState.chartingMode ? 'LEFT_FULL' : 'UP_DOWN', 'A_B');
