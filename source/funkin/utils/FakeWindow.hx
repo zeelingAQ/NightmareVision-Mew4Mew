@@ -39,8 +39,15 @@ class FakeWindow
 	/** 是否已挂上每帧刷新。 */
 	public static var inited(default, null):Bool = false;
 
-	/** 不参与缩放的相机（触控按键所在的相机）。 */
+	/** 不参与缩放/位移的相机（HUD、其它层、触控按键所在的相机）。 */
 	static var exempt:Array<FlxCamera> = [];
+
+	/**
+	 * 不参与「窗口透明度」的相机（只有虚拟按键那几个）。
+	 * 桌面端窗口整体透明时连 HUD 一起看不见，所以内容相机和 camHUD 都要跟着淡；
+	 * 但手机上要是把虚拟键也淡掉，玩家就没法操作了。
+	 */
+	static var alphaExempt:Array<FlxCamera> = [];
 
 	/** 每个内容相机被我们改之前的原始参数。 */
 	static var state:Map<FlxCamera, CamState> = new Map();
@@ -134,6 +141,11 @@ class FakeWindow
 	}
 
 	/** 注册一个「不要跟着缩小」的相机（hitbox / 十字键 / 暂停键）。 */
+	public static function registerAlphaExemptCamera(cam:FlxCamera):Void
+	{
+		if (cam != null && alphaExempt.indexOf(cam) == -1) alphaExempt.push(cam);
+	}
+
 	public static function registerExemptCamera(cam:FlxCamera):Void
 	{
 		if (cam == null || exempt.indexOf(cam) != -1) return;
@@ -240,7 +252,7 @@ class FakeWindow
 		// 满屏且没有位移 = 就是普通状态，相机还原成原样
 		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，
 		//   那样位置动画会被这段短路整个吞掉，实机上就是「原版从屏幕外滑进来的段落没有了」。）
-		if (s == 1 && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5)
+		if (s == 1 && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5 && alpha >= 0.999)
 		{
 			if (currentScale != 1)
 			{
@@ -251,7 +263,7 @@ class FakeWindow
 		}
 
 		ensureBackdrop();
-		applyToCameras(s, ox, oy);
+		applyToCameras(s, ox, oy, alpha);
 		currentScale = s;
 	}
 
@@ -277,7 +289,7 @@ class FakeWindow
 	 * 模组的窗口尺寸是 tween 连续变的，等于每帧重建四个画布 —— 手机上就是全曲掉帧。
 	 * 露出来的部分不靠视口裁，而是把相机底色设成全透明，让底下那层全屏黑透上来。
 	 */
-	static function applyToCameras(s:Float, ox:Float, oy:Float):Void
+	static function applyToCameras(s:Float, ox:Float, oy:Float, a:Float):Void
 	{
 		final list = FlxG.cameras.list;
 
@@ -285,7 +297,9 @@ class FakeWindow
 		{
 			if (cam == null) continue;
 			if (cam == backdrop) continue;
-			if (exempt.indexOf(cam) != -1) continue;
+			final isExempt = exempt.indexOf(cam) != -1;
+			final isAlphaExempt = alphaExempt.indexOf(cam) != -1;
+			if (isExempt && isAlphaExempt) continue;
 
 			var st = state.get(cam);
 			if (st == null)
@@ -305,6 +319,17 @@ class FakeWindow
 				};
 				state.set(cam, st);
 			}
+
+			// 窗口透明度：桌面端是「整个窗口变透明」，手机上等于画面淡到黑底。
+			// 之前 FakeWindow.alpha 只存不用，模组 800 拍那段 `setWindowAlpha(0.0001, 0)`
+			// （窗口整块消失、像被切到后台）在手机上完全没发生。
+			if (!isAlphaExempt)
+			{
+				final targetA = st.baseA * a;
+				if (Math.abs(cam.alpha - targetA) > 0.001) cam.alpha = targetA;
+			}
+
+			if (isExempt) continue;
 
 			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改），先还原成「模组想要的值」
 			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
@@ -333,6 +358,7 @@ class FakeWindow
 			if (cam == null || st == null) continue;
 
 			cam.zoom = st.baseZ;
+			cam.alpha = st.baseA;
 			cam.bgColor = st.baseBg;
 			cam.width = Math.round(st.baseW);
 			cam.height = Math.round(st.baseH);

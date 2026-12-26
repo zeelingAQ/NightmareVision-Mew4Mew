@@ -62,6 +62,7 @@ class MusicBeatSubstate extends FlxSubState
 
 		#if (android || ios)
 		funkin.utils.FakeWindow.registerExemptCamera(hitboxCam);
+		funkin.utils.FakeWindow.registerAlphaExemptCamera(hitboxCam);
 		#end
 
 		hitbox.cameras = [hitboxCam];
@@ -79,6 +80,7 @@ class MusicBeatSubstate extends FlxSubState
 			
 			#if (android || ios)
 			funkin.utils.FakeWindow.registerExemptCamera(virtualPadCam);
+			funkin.utils.FakeWindow.registerAlphaExemptCamera(virtualPadCam);
 			#end
 			
 			virtualPad.cameras = [virtualPadCam];
