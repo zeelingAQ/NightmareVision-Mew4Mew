@@ -237,6 +237,20 @@ class FakeWindow
 			return;
 		}
 
+		// 子状态（暂停 / 选人 / 设置）打开时，假窗口一律还原。
+		// 这些界面的相机是 `CameraUtil.lastCamera`（FlxG.cameras.list 的最后一台），
+		// 而它们的菜单、方向键、A/B 全都挂在这一台上 —— 只要这台相机参与了缩放或位移，
+		// 整个界面就跟着缩进去、按键也就对不上位置。子状态本来也不该跟游戏内容一起缩。
+		if (FlxG.state != null && FlxG.state.subState != null)
+		{
+			if (currentScale != 1)
+			{
+				restoreAllCameras();
+				currentScale = 1;
+			}
+			return;
+		}
+
 		installGeometryHook();
 
 		if (FlxG.game == null) return;
