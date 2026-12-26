@@ -270,8 +270,24 @@ class FakeWindow
 		final boxW = FlxG.width * s;
 		final boxH = FlxG.height * s;
 
-		final ox:Float = (FlxG.width - boxW) * 0.5;
-		final oy:Float = (FlxG.height - boxH) * 0.5;
+		// ④ 位移：脚本给的是**窗口左上角的绝对坐标**，它最终停的地方是 DefaultWinX/DefaultWinY。
+		//    所以只取「相对落点的偏移」再投射到画面上 —— 停住时偏移为 0，画面自然居中；
+		//    滑入/垂直甩出时按同一比例跟随。之前拿绝对值直接当画面偏移，脚本的居中点和
+		//    引擎的居中点差一点就整幅斜到右下，根子在这；改成相对量后两者互不干扰。
+		var dx:Float = 0;
+		var dy:Float = 0;
+		final maxX:Float = funkin.utils.WindowUtil.get_monitorResolutionWidth();
+		final maxY:Float = funkin.utils.WindowUtil.get_monitorResolutionHeight();
+		if (maxX > 0 && maxY > 0)
+		{
+			final homeX:Float = funkin.utils.WindowUtil.get_windowX() * 1.33;
+			final homeY:Float = funkin.utils.WindowUtil.get_windowY();
+			dx = (wantX - homeX) * (FlxG.width / maxX);
+			dy = (wantY - homeY) * (FlxG.height / maxY);
+		}
+
+		final ox:Float = (FlxG.width - boxW) * 0.5 + dx;
+		final oy:Float = (FlxG.height - boxH) * 0.5 + dy;
 
 		// 满屏且没有位移 = 就是普通状态，相机还原成原样
 		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，
