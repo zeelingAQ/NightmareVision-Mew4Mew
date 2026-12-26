@@ -184,10 +184,20 @@ class MobileKeyBridge
 			var hit:Bool = touch.overlaps(btn, cam) || geomHit(btn, touch, cam);
 			if (!hit)
 			{
+				// getScreenBounds 给的是 stage 坐标（FlxG.width x FlxG.height 那一套），
+				// touch.screenX/Y 给的是窗口像素（手机上例如 2400x1080）。
+				// 直接把这两个数比大小，屏幕右侧 1/3（>FlxG.width）永远判不中 ——
+				// 暂停/选人界面的 A、B 正好画在那儿，于是整片按不动。
 				if (screenRect == null) screenRect = flixel.math.FlxRect.get();
 				btn.getScreenBounds(screenRect, cam);
-				hit = touch.screenX >= screenRect.x && touch.screenX <= screenRect.right
-					&& touch.screenY >= screenRect.y && touch.screenY <= screenRect.bottom;
+				final stW2:Float = (FlxG.stage != null) ? FlxG.stage.stageWidth : FlxG.width;
+				final stH2:Float = (FlxG.stage != null) ? FlxG.stage.stageHeight : FlxG.height;
+				final kx:Float = (stW2 > 0) ? FlxG.width / stW2 : 1;
+				final ky:Float = (stH2 > 0) ? FlxG.height / stH2 : 1;
+				final sx:Float = touch.screenX * kx;
+				final sy:Float = touch.screenY * ky;
+				hit = sx >= screenRect.x && sx <= screenRect.right
+					&& sy >= screenRect.y && sy <= screenRect.bottom;
 			}
 			if (!hit) continue;
 
