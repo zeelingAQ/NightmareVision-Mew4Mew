@@ -51,9 +51,18 @@ class ClientPrefs
 	
 	@saveVar public static var lowQuality:Bool = false;
 	
-	@saveVar public static var shaders:Bool = true;
 	// ==== Mew4Mew 还原：以下 4 项由 mod 依赖，原版引擎缺失 ====
+	#if (android || ios)
+	// 手机默认关：模组 shaders.hx 是 `if (ClientPrefs.shaders)` 才挂，
+	// 它挂的是 camGame.filters = [Bloom, HSLColorSwap, Wiggle] 三个全屏 ShaderFilter，
+	// 外加 addShader 的 radial/blur/blue/chroma 几层 —— 2400x1080 每帧七八次全屏合成。
+	// 默认开着等于「玩家以为没开 shader，其实每帧都在跑一堆」，这是全曲掉帧的大头。
+	@saveVar public static var shaders:Bool = false;
+	@saveVar public static var shaderIntensity:String = 'Off'; // Off / Light / Heavy
+	#else
+	@saveVar public static var shaders:Bool = true;
 	@saveVar public static var shaderIntensity:String = 'Heavy'; // Off / Light / Heavy
+	#end
 	@saveVar public static var windowEffects:Bool = true;       // 窗口抖动（手机上是假窗口，见 FakeWindow）
 	@saveVar public static var noteColors:Bool = true;           // 按轨道自定义音符配色
 	@saveVar public static var scrollChanges:Bool = true;        // 谱面 boost 变速段
@@ -405,6 +414,18 @@ class ClientPrefs
 		changeFps(framerate);
 		
 		refreshVSyncMode();
+
+		#if (android || ios)
+		// 旧存档里存的是桌面默认值（shaders=true / Heavy），光改默认值对已经玩过的机器没用。
+		// 迁移一次：关掉 shader，并打标记，之后玩家自己去设置里开就按他自己选的来。
+		if (FlxG.save.data.androidShaderOff == null)
+		{
+			shaders = false;
+			shaderIntensity = 'Off';
+			FlxG.save.data.androidShaderOff = true;
+			FlxG.save.flush();
+		}
+		#end
 		
 		var save:FlxSave = new FlxSave();
 		save.bind('controls_v2');

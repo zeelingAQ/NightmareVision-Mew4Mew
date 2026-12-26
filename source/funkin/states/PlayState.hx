@@ -1775,6 +1775,18 @@ class PlayState extends MusicBeatState
 	
 	override public function update(elapsed:Float):Void
 	{
+		#if (android || ios)
+		// 兜底：设置里关了 shader，就把相机滤镜链真的摘掉。
+		// 模组 shaders.hx 在 onLoad 里直接写 `camGame.filters = [三个全屏 ShaderFilter]`
+		// 并 addShader 上好几层，它不看 ShaderBudget —— 只能在这里保证它被清掉。
+		// 每帧只是一次引用比较，几乎没有开销。
+		if (!funkin.data.ClientPrefs.shaders)
+		{
+			if (camGame != null && camGame.filters != null) camGame.filters = null;
+			if (camHUD != null && camHUD.filters != null) camHUD.filters = null;
+		}
+		#end
+
 		#if mobile
 		if (fpsText != null)
 		{
