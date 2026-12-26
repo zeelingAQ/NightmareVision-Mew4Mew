@@ -631,9 +631,9 @@ class PlayState extends MusicBeatState
 		FlxG.cameras.add(camHUD, false);
 		FlxG.cameras.add(camOther, false);
 
-		// 假窗口：camHUD（分数/血条/箭头）**不**豁免，跟着窗口一起缩 ——
-		// 桌面端窗口变小时整块游戏画面连带 HUD 一起缩进窗口里，HUD 留在满屏就不对了。
-		// 只豁免 camOther（暂停菜单那类浮层）和触控/判定相机，否则按键会跟着缩到按不着。
+		// 假窗口只缩「内容」，HUD 和 UI 层豁免（用户指定）：
+		// camHUD（分数/血条/箭头）保持原尺寸，不跟着窗口缩；camOther 同样豁免。
+		funkin.utils.FakeWindow.registerExemptCamera(camHUD);
 		funkin.utils.FakeWindow.registerExemptCamera(camOther);
 		
 		persistentUpdate = true;
