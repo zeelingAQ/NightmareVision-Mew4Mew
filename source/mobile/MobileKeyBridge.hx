@@ -50,6 +50,9 @@ class MobileKeyBridge
 
 	static inline var REpress_GUARD:Float = 0.12;
 
+	/** 复用，避免每次命中测试都新建一个矩形。 */
+	static var screenRect:flixel.math.FlxRect;
+
 	public static function init():Void
 	{
 		if (inited) return;
@@ -173,7 +176,20 @@ class MobileKeyBridge
 			// 它只靠公告矩形接输入。按 visible 过滤等于判定期整片按不到。
 			if (btn == null || !btn.exists || !btn.alive) continue;
 			if (btn.IDs == null || btn.IDs.length == 0) continue;
-			if (!touch.overlaps(btn, cam) && !geomHit(btn, touch, cam)) continue;
+
+			// 三条判定取并集。前两条走 Flixel 的相机换算，第三条直接把按钮投到窗口像素上、
+			// 和 touch.screenX/Y 比 —— 这两个数都是窗口像素，是唯一一对不需要我们假设
+			// stage 与 FlxG 尺寸关系的量。暂停/选人这些界面的按键之前整片按不动，
+			// 就是前两条在缩放过的相机上算偏了；第三条能把它们捞回来。
+			var hit:Bool = touch.overlaps(btn, cam) || geomHit(btn, touch, cam);
+			if (!hit)
+			{
+				if (screenRect == null) screenRect = flixel.math.FlxRect.get();
+				btn.getScreenBounds(screenRect, cam);
+				hit = touch.screenX >= screenRect.x && touch.screenX <= screenRect.right
+					&& touch.screenY >= screenRect.y && touch.screenY <= screenRect.bottom;
+			}
+			if (!hit) continue;
 
 			final key:Null<FlxKey> = keyFor(btn.IDs[0]);
 			if (key == null) continue;

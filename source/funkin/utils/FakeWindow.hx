@@ -270,24 +270,26 @@ class FakeWindow
 		final boxW = FlxG.width * s;
 		final boxH = FlxG.height * s;
 
-		// ④ 位移：脚本给的是**窗口左上角的绝对坐标**，它最终停的地方是 DefaultWinX/DefaultWinY。
-		//    所以只取「相对落点的偏移」再投射到画面上 —— 停住时偏移为 0，画面自然居中；
-		//    滑入/垂直甩出时按同一比例跟随。之前拿绝对值直接当画面偏移，脚本的居中点和
-		//    引擎的居中点差一点就整幅斜到右下，根子在这；改成相对量后两者互不干扰。
-		var dx:Float = 0;
-		var dy:Float = 0;
+		// ④ 位置：模组上报的是「窗口左上角 + 窗口尺寸」，坐标空间就是屏幕像素
+		//    （长边 x 短边，和它自己用的 MaxWinX/MaxWinY 一致）。
+		//    这里把**整个窗口矩形**投到画布上，再以它的**中心**对齐 ——
+		//    因为我们在手机上还要额外缩小一档（s 里那个 0.86），缩完左上角就不是居中位置了。
+		//    之前是拿「左上角落点」做减法，两个落点不同源、缩放后也不重合，于是：
+		//      静止时 → 偏右下；有位移时 → 差值和居中量互相抵消，看着就是「不动」。
 		final maxX:Float = funkin.utils.WindowUtil.get_monitorResolutionWidth();
 		final maxY:Float = funkin.utils.WindowUtil.get_monitorResolutionHeight();
+		var ox:Float = (FlxG.width - boxW) * 0.5;
+		var oy:Float = (FlxG.height - boxH) * 0.5;
 		if (maxX > 0 && maxY > 0)
 		{
-			final homeX:Float = funkin.utils.WindowUtil.get_windowX() * 1.33;
-			final homeY:Float = funkin.utils.WindowUtil.get_windowY();
-			dx = (wantX - homeX) * (FlxG.width / maxX);
-			dy = (wantY - homeY) * (FlxG.height / maxY);
+			final kX:Float = FlxG.width / maxX;
+			final kY:Float = FlxG.height / maxY;
+			// 模组窗口的中心点（它静止时报的落点，中心就是屏幕中心）
+			final pcx:Float = (wantX + wantW * 0.5) * kX;
+			final pcy:Float = (wantY + wantH * 0.5) * kY;
+			ox = pcx - boxW * 0.5;
+			oy = pcy - boxH * 0.5;
 		}
-
-		final ox:Float = (FlxG.width - boxW) * 0.5 + dx;
-		final oy:Float = (FlxG.height - boxH) * 0.5 + dy;
 
 		// 满屏且没有位移 = 就是普通状态，相机还原成原样
 		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，

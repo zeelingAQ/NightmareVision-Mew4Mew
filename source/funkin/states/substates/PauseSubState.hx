@@ -172,6 +172,14 @@ class PauseSubState extends MusicBeatSubstate
 		
 		regenMenu();
 		cameras = [cam];
+
+		#if (android || ios)
+		// 暂停界面整块（菜单 + 方向键 + A/B）都挂在这台 cam 上。
+		// 假窗口一旦缩它，菜单和按键就画在一处、命中算在另一处 —— 按键整片按不动。
+		// 暂停界面本来也不该跟着游戏内容一起缩，直接整台相机豁免。
+		funkin.utils.FakeWindow.registerExemptCamera(cam);
+		funkin.utils.FakeWindow.registerAlphaExemptCamera(cam);
+		#end
 		
 		super.create();
 		
