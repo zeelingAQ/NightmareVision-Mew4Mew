@@ -117,6 +117,7 @@ class MobileKeyBridge
 		if (id == TouchInputID.DOWN) return FlxKey.DOWN;
 		if (id == TouchInputID.A) return FlxKey.ENTER;
 		if (id == TouchInputID.B) return FlxKey.ESCAPE;
+		if (id == TouchInputID.C) return FlxKey.C;
 
 		// 第二套方向键（LEFT_FULL / 双排布局）
 		if (id == TouchInputID.LEFT2) return FlxKey.LEFT;
@@ -148,9 +149,11 @@ class MobileKeyBridge
 		final gx = (touch.screenX * FlxG.width / stW - cam.x) / cam.zoom + cam.scroll.x;
 		final gy = (touch.screenY * FlxG.height / stH - cam.y) / cam.zoom + cam.scroll.y;
 
-		final x1 = btn.x;
-		final y1 = btn.y;
-		return gx >= x1 && gx <= x1 + btn.width && gy >= y1 && gy <= y1 + btn.height;
+		// 外扩一点：虚拟键在手机上本来就小，边缘按不准
+		final pad = 10.0;
+		final x1 = btn.x - pad;
+		final y1 = btn.y - pad;
+		return gx >= x1 && gx <= x1 + btn.width + pad * 2 && gy >= y1 && gy <= y1 + btn.height + pad * 2;
 	}
 
 	static function hitTest(pad:Dynamic, touch:FlxTouch):Null<{key:FlxKey, btn:TouchButton}>
@@ -213,7 +216,16 @@ class MobileKeyBridge
 		{
 			if (touchKeys.exists(touch.touchPointID)) continue;
 
-			final hit = hitTest(pad, touch);
+			var hit = hitTest(pad, touch);
+
+			// active pad 没命中时，再试一次当前 state 自己挂的那个 pad。
+			// 选人/暂停这些界面会临时换 pad（charSelectPad / 子状态自己的 pad），
+			// 只要有一处没换过来，按键就整片失灵。
+			if (hit == null)
+			{
+				final inst = MusicBeatState.instance;
+				if (inst != null && inst.virtualPad != null && inst.virtualPad != pad) hit = hitTest(inst.virtualPad, touch);
+			}
 			if (hit == null) continue;
 
 			touchKeys.set(touch.touchPointID, hit.key);

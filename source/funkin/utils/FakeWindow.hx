@@ -251,28 +251,27 @@ class FakeWindow
 		forceFullWindow();
 		forceRatioScaleMode();
 
-		// ② 缩放：以满屏为 1，手机上下限 0.5（再小就按不到了）
+		// ② 缩放：以满屏为 1，手机上下限 0.45（再小就按不到了）
 		if (wantW <= 0) wantW = dispW;
 		if (wantH <= 0) wantH = dispH;
 		var s = Math.min(wantW / dispW, wantH / dispH);
+		// 再压一档：脚本算出来的窗口在 20:9 屏上还是偏大，按 0.86 收一点
+		s *= 0.86;
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 		if (s > 0.995) s = 1;
-		if (s < 0.5) s = 0.5;
+		if (s < 0.45) s = 0.45;
 
-		// ③ 位置：基准是「窗口居中」，脚本给的 x/y 是窗口左上角的屏幕坐标，
-		//    减去居中的左上角 (屏宽-窗宽)/2 之后才是真正的位移。
-		//    不夹在屏幕内：Suki 有几段是故意把窗口甩到屏幕外面再拉回来的，夹住就看不到轨迹了。
-		final kx = FlxG.width / dispW;
-		final ky = FlxG.height / dispH;
+		// ③ 位置：**只做居中**。
+		//    之前把脚本上报的窗口左上角 (wantX/wantY) 当绝对坐标换算过来，
+		//    只要脚本那边的「居中位置」和引擎这边的居中点差一点，整幅画面就会斜到一边去
+		//    （实测就是偏右下、背景不居中）。这里直接把内容钉在屏幕正中，
+		//    脚本的位移量先不参与，等居中/大小/按键这几件事定死再单独接回位移。
 		final boxW = FlxG.width * s;
 		final boxH = FlxG.height * s;
 
-		final centerX = (dispW - wantW) * 0.5;
-		final centerY = (dispH - wantH) * 0.5;
-
-		final ox:Float = (FlxG.width - boxW) * 0.5 + (wantX - centerX) * kx;
-		final oy:Float = (FlxG.height - boxH) * 0.5 + (wantY - centerY) * ky;
+		final ox:Float = (FlxG.width - boxW) * 0.5;
+		final oy:Float = (FlxG.height - boxH) * 0.5;
 
 		// 满屏且没有位移 = 就是普通状态，相机还原成原样
 		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，
@@ -379,8 +378,8 @@ class FakeWindow
 			// 底色透明：缩出来的边缘由 backdrop 的纯黑填，不会露出该相机自己的背景色
 			if (cam.bgColor != 0x00000000) cam.bgColor = 0x00000000;
 
-			if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
-			if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
+			cam.x = ox;
+			cam.y = oy;
 
 			st.s = s;
 			st.appliedZ = newZ;
