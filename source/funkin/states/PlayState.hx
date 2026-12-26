@@ -631,13 +631,13 @@ class PlayState extends MusicBeatState
 		FlxG.cameras.add(camHUD, false);
 		FlxG.cameras.add(camOther, false);
 
-		// 假窗口只缩「内容」，HUD 和 UI 层豁免（用户指定）：
-		// camHUD（分数/血条/箭头）保持原尺寸，不跟着窗口缩；camOther 同样豁免。
-		funkin.utils.FakeWindow.registerExemptCamera(camHUD);
-		funkin.utils.FakeWindow.registerExemptCamera(camOther);
-		// 免缩放，但要跟着窗口一起位移（用户：HUD 得跟着一块动）
+		// 假窗口只缩「内容」：camHUD（分数/血条/箭头）与 camOther 免缩放，
+		// 但跟着窗口一起位移（用户：HUD 得跟着一块动，不能完全不动）。
+		// 注意不能同时注册成 exempt，exempt 是完全不碰，位移也会被跳过。
 		funkin.utils.FakeWindow.registerFollowCamera(camHUD);
 		funkin.utils.FakeWindow.registerFollowCamera(camOther);
+		// stage 此时一定在，兜底把假窗口的每帧刷新挂上（幂等）
+		funkin.utils.FakeWindow.init();
 		
 		persistentUpdate = true;
 		persistentDraw = true;

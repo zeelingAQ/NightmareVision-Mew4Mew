@@ -12,50 +12,47 @@ import openfl.events.Event;
 import lime.ui.Window;
 
 /**
- * 手机版「假窗口」。
+ * 手机版「假窗口」。基准是用户验收过的那一版（1cc618d）：**视口和 zoom 一起缩**。
  *
- * 桌面端模组（如 `songs/suki/window.hx`）会真去改操作系统窗口的位置/大小/透明度。
- * 手机上没有可移动窗口，于是这里把**游戏画面**当成一个窗口来变换。
+ * 那一版的铁律：
+ *  1. 真实窗口永远满屏。脚本写 window.width/height 时安卓后端会真的缩小画布，
+ *     画布一缩：画面挤到左上角、四周露出系统底色（灰边）、相机再缩一次变成二次缩放。
+ *  2. 只缩内容相机；触控按键、判定区、暂停/选人界面所在的相机一个都不能碰。
+ *  3. 别让模组把 scaleMode 换成 PixelPerfectScaleMode。
  *
- * 三条铁律（都是踩过坑换来的）：
- *  1. 每帧把**真实窗口**强制恢复成全屏。脚本写 `FlxG.stage.window.width/height` 时
- *     安卓后端会真的去缩小画布，画布一缩小：画面被挤到左上角、四周露出系统底色（灰边）、
- *     相机再缩放一次就变成二次缩放（箭头被裁出视口）。所以真实窗口永远保持满屏。
- *  2. 只缩放**内容相机**，触控按键所在的相机（hitbox / 十字键 / 暂停键）豁免，
- *     按键保持原尺寸、按得到；缩放整块 `FlxG.game` 会把触控坐标一起改掉。
- *  3. 不想让模组把 `scaleMode` 换成 `PixelPerfectScaleMode`（画布会被切成小方块）。
- *
- * 窗口位置：脚本写的 `window.x/y` 会翻译成画面偏移（以进曲时的位置为基准，先居中，
- * 再叠加脚本给的位移），并且夹在屏幕内，不会再贴在左上角。
+ * 这一版只做三件事的改动，全部是踩过的坑：
+ *  - 数据源：模组对原生窗口的写入在入口被拦下、记成 wantW/wantH/wantX/wantY，不再真写，
+ *    所以不会有灰边。**hook 在 init() 里就装**，不能等 apply —— 以前 apply 一开头就
+ *    看 externalWindowScript 提前 return，而那个标志只能由 hook 装上之后置位，
+ *    两边互相等，整条链原地锁死，改什么都像没改。
+ *  - 位置：以窗口矩形中心对齐（v1 是拿左上角落点做减法，所以偏左上）。
+ *  - 白名单：只有内容相机（FlxG.camera）跟着缩；camHUD/camOther 免缩但跟着位移；
+ *    其它相机（hitbox / 虚拟键 / 暂停 / 选人）一律不碰。
  */
 class FakeWindow
 {
 	/** 假窗口透明度，由 WindowUtil.set_opacity 写入。 */
 	public static var alpha:Float = 1;
 
-	/** 有模组脚本在驱动窗口（WindowUtil 置位）。 */
+	/** 有模组脚本在驱动窗口。 */
 	public static var externalWindowScript:Bool = false;
 
 	/** 是否已挂上每帧刷新。 */
 	public static var inited(default, null):Bool = false;
 
-	/** 不参与缩放/位移的相机（HUD、其它层、触控按键所在的相机）。 */
+	/** 完全不碰的相机。 */
 	static var exempt:Array<FlxCamera> = [];
 
 	/** 免缩放、但要跟着窗口一起位移的相机（camHUD / camOther）。 */
 	static var follow:Array<FlxCamera> = [];
 
-	/**
-	 * 不参与「窗口透明度」的相机（只有虚拟按键那几个）。
-	 * 桌面端窗口整体透明时连 HUD 一起看不见，所以内容相机和 camHUD 都要跟着淡；
-	 * 但手机上要是把虚拟键也淡掉，玩家就没法操作了。
-	 */
+	/** 不参与「窗口透明度」的相机（虚拟按键）。 */
 	static var alphaExempt:Array<FlxCamera> = [];
 
-	/** 每个内容相机被我们改之前的原始参数。 */
+	/** 每个相机被我们改之前的原始参数。 */
 	static var state:Map<FlxCamera, CamState> = new Map();
 
-	/** 全屏黑底，避免缩小后四周露出上一帧/系统底色。 */
+	/** 全屏黑底。 */
 	static var backdrop:FlxCamera = null;
 
 	/** 上一帧生效的缩放。 */
@@ -68,23 +65,21 @@ class FakeWindow
 	/** 引擎启动时用的比例模式，模组改掉 scaleMode 后用它还原。 */
 	static var savedScaleMode:BaseScaleMode = null;
 
-	/** 脚本想要的窗口几何（脚本每帧写，我们读到后立刻把真实窗口压回全屏）。 */
+	/** 脚本想要的窗口几何（被拦下来的写入记在这里）。 */
 	static var wantW:Float = 0;
 	static var wantH:Float = 0;
 	static var wantX:Float = 0;
 	static var wantY:Float = 0;
 
-	/** 进曲时的窗口位置，作为「居中」的基准，之后的位移都相对它算。 */
+	/** 位移基准（进曲时脚本报的落点）。 */
 	static var baseX:Float = 0;
 	static var baseY:Float = 0;
 	static var hasBase:Bool = false;
 
-	/** 已经给 lime 的 Window 装过尺寸/位置钩子。 */
 	static var hookInstalled:Bool = false;
 
 	/**
-	 * 模组脚本（suki/window.hx 的安卓线）通过 WindowUtil 把「想让窗口多大」交过来。
-	 * 只记录，原生窗口一次都不动。
+	 * 模组脚本通过 WindowUtil 交过来的窗口尺寸。只记录，原生窗口一次都不动。
 	 */
 	public static function noteWindowSize(w:Int, h:Int):Void
 	{
@@ -93,7 +88,7 @@ class FakeWindow
 		if (h > 0) wantH = h;
 	}
 
-	/** 同上，位置只记录（手机上窗口一律居中）。 */
+	/** 同上，位置只记录。 */
 	public static function noteWindowMove(x:Int, y:Int):Void
 	{
 		externalWindowScript = true;
@@ -103,90 +98,88 @@ class FakeWindow
 
 	/**
 	 * 把模组对原生窗口的写入变成「只记录给假窗口用」。
-	 * 脚本每帧写 window.width/height/x/y，安卓后端原本会真的缩 surface 并挪位，
-	 * 屏幕边沿露出窗口外面 —— 那条灰边就是这么来的。
+	 * 必须在 init() 里就装上，不能等 apply —— 见文件头注释里的那条死锁。
 	 */
 	public static function installGeometryHook():Void
 	{
-		#if (android || ios)
-		if (hookInstalled || FlxG.stage == null || FlxG.stage.window == null) return;
-		@:privateAccess
-		{
-			Window.geometryHook = {
-				resize: function(w:Int, h:Int, byWidth:Bool, byHeight:Bool)
-				{
-					// 只认真正被改的那一边：set_width 内部也会走 resize(value, __height)
-					externalWindowScript = true;
-					if (byWidth && w > 0) wantW = w;
-					if (byHeight && h > 0) wantH = h;
-				},
-				move: function(x:Int, y:Int)
-				{
-					externalWindowScript = true;
-					wantX = x;
-					wantY = y;
-				}
-			};
-		}
+		if (hookInstalled) return;
 		hookInstalled = true;
+		#if (android || ios)
+		// lime 的 Window 本来没有这个字段，别用 @:privateAccess 硬写（编译期就要这个字段存在）。
+		// 用反射挂上去：被 patch 过后端会读它，没读也无所谓 ——
+		// 脚本走 WindowUtil.isMobile 分支时是直接调 noteWindowSize / noteWindowMove 的，那才是主通路。
+		try
+		{
+			final win:Dynamic = (FlxG.stage != null) ? FlxG.stage.window : null;
+			if (win != null)
+			{
+				Reflect.setField(win, 'geometryHook', {
+					resize: function(w:Int, h:Int, byWidth:Bool, byHeight:Bool)
+					{
+						externalWindowScript = true;
+						if (byWidth && w > 0) wantW = w;
+						if (byHeight && h > 0) wantH = h;
+					},
+					move: function(x:Int, y:Int)
+					{
+						externalWindowScript = true;
+						wantX = x;
+						wantY = y;
+					}
+				});
+			}
+		}
+		catch (e:Dynamic) {}
 		#end
 	}
 
 	public static function init():Void
 	{
 		if (inited) return;
-		inited = true;
+		// stage 还没建好就先退，不置 inited —— 由 PlayState / WindowUtil 稍后重入
 		if (Lib.current == null || Lib.current.stage == null) return;
+		inited = true;
 
 		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) savedScaleMode = FlxG.scaleMode;
 
+		// hook 先装上，后面 apply 才有数据可用
 		installGeometryHook();
+		forceFullWindow();
 
-		// 关键：apply 必须跑在**相机 update 之后**。
-		// 以前挂在 ENTER_FRAME 上，比 FlxCamera.update 早，而 camGame 是
-		// `FlxG.camera.follow(camFollow, LOCKON)` 的（PlayState 第 772 行），follow 每帧
-		// 重算视口位置 —— 我们刚写进去的 cam.x / cam.y 当场被覆盖回居中。
-		// 表现就是：缩放生效（follow 不写 zoom），但窗口永远居中、位移怎么改都不动。
-		// postUpdate 在 state.update（含相机 follow）之后、绘制之前，写进去就生效。
+		// state.update 之后、绘制之前 —— 早于 FlxCamera.update 的写法会被 follow 每帧覆盖回居中
 		FlxG.signals.postUpdate.add(apply);
-
-		// 渲染前再压一次真实窗口尺寸，避免「脚本刚写完就被拿去渲染」那一帧漏出去
 		FlxG.signals.postUpdate.add(forceFullWindow);
-
-		// 出歌/换状态一律还原，避免窗口样子被带回其它界面
 		FlxG.signals.preStateSwitch.add(reset);
 	}
 
-	/** 注册一个「不要跟着缩小」的相机（hitbox / 十字键 / 暂停键）。 */
-	/** 免缩放，但位置跟着窗口走（HUD 要跟着窗口动，只是不缩）。 */
-	public static function registerFollowCamera(cam:FlxCamera):Void
-	{
-		if (cam != null && follow.indexOf(cam) == -1) follow.push(cam);
-	}
-
-	public static function registerAlphaExemptCamera(cam:FlxCamera):Void
-	{
-		if (cam != null && alphaExempt.indexOf(cam) == -1) alphaExempt.push(cam);
-	}
-
+	/** 注册一个「完全不碰」的相机（hitbox / 十字键 / 暂停 / 选人）。 */
 	public static function registerExemptCamera(cam:FlxCamera):Void
 	{
 		if (cam == null || exempt.indexOf(cam) != -1) return;
 		exempt.push(cam);
 	}
 
-	/**
-	 * 模组的 `window.hx` 会把 scaleMode 换成 PixelPerfectScaleMode：那会把整块画布
-	 * 缩成一个整数倍的小方块，画布外面露出系统底色（灰边），HUD 相机也会被裁掉
-	 * （箭头看不见）。手机上始终用引擎自己的比例模式。
-	 */
+	/** 注册一个「免缩放、但跟着位移」的相机（camHUD / camOther）。 */
+	public static function registerFollowCamera(cam:FlxCamera):Void
+	{
+		if (cam == null || follow.indexOf(cam) != -1) return;
+		follow.push(cam);
+	}
+
+	/** 注册一个「不吃窗口透明度」的相机（虚拟按键）。 */
+	public static function registerAlphaExemptCamera(cam:FlxCamera):Void
+	{
+		if (cam == null || alphaExempt.indexOf(cam) != -1) return;
+		alphaExempt.push(cam);
+	}
+
 	static function forceRatioScaleMode():Void
 	{
 		if (Std.isOfType(FlxG.scaleMode, FunkinRatioScaleMode)) return;
 		FlxG.scaleMode = (savedScaleMode != null) ? savedScaleMode : new FunkinRatioScaleMode();
 	}
 
-	/** 把真实窗口压回满屏（安卓上这就是「别让画布变小」）。 */
+	/** 把真实窗口压回满屏。 */
 	static function forceFullWindow():Void
 	{
 		final win = FlxG.stage.window;
@@ -206,7 +199,6 @@ class FakeWindow
 		}
 	}
 
-	/** 还原成铺满屏幕（等价于桌面端窗口回到初始大小）。 */
 	public static function reset():Void
 	{
 		alpha = 1;
@@ -216,7 +208,6 @@ class FakeWindow
 		wantX = 0;
 		wantY = 0;
 		hasBase = false;
-		externalWindowScript = false;
 
 		forceRatioScaleMode();
 		forceFullWindow();
@@ -229,9 +220,18 @@ class FakeWindow
 	/** 把「想要的窗口几何」投射到内容相机上。 */
 	public static function apply():Void
 	{
-		// 没有模组脚本碰窗口的曲子（绝大多数）每帧只做这一次判断就退出：
-		// 底下那些 forceFullWindow / 读 display.bounds 都是原生调用，没必要每首歌每帧都跑。
-		if (!externalWindowScript)
+		if (FlxG.game == null) return;
+
+		final stage = (Lib.current != null) ? Lib.current.stage : null;
+		if (stage == null) return;
+
+		final win = FlxG.stage.window;
+		if (win == null) return;
+
+		installGeometryHook();
+
+		// 数据只认脚本给的几何。一条都没有 = 这个曲子不用假窗口，原样返回（不再当满屏去算）。
+		if (!externalWindowScript || (wantW <= 0 && wantH <= 0))
 		{
 			diag = 'A 无脚本上报';
 			if (currentScale != 1)
@@ -242,19 +242,14 @@ class FakeWindow
 			return;
 		}
 
-		// 子状态（暂停 / 选人 / 设置）打开时，假窗口一律还原。
-		// 这些界面的相机是 `CameraUtil.lastCamera`（FlxG.cameras.list 的最后一台），
-		// 而它们的菜单、方向键、A/B 全都挂在这一台上 —— 只要这台相机参与了缩放或位移，
-		// 整个界面就跟着缩进去、按键也就对不上位置。子状态本来也不该跟游戏内容一起缩。
+		// 暂停 / 死亡界面整屏还原：PauseSubState 的相机取自 CameraUtil.lastCamera，
+		// 菜单和方向键全挂那一台，被缩就整块缩进去、按键和美术分家。
 		if (FlxG.state != null && FlxG.state.subState != null)
 		{
-			// 只认暂停 / 死亡这两个界面。
-			// 不能写「只要有 substate 就还原」—— PlayState 在正常游玩时也挂着 substate，
-			// 那样每帧都会还原相机并直接 return，整首歌彻底不窗口化（实测就是满高 16:9 + 两侧黑边）。
-			diag = 'B 子状态';
 			final cn:String = Type.getClassName(Type.getClass(FlxG.state.subState));
 			if (cn != null && (cn.indexOf('PauseSubState') != -1 || cn.indexOf('GameOverSubState') != -1))
 			{
+				diag = 'B 子状态';
 				if (currentScale != 1)
 				{
 					restoreAllCameras();
@@ -264,70 +259,28 @@ class FakeWindow
 			}
 		}
 
-		installGeometryHook();
-
-		if (FlxG.game == null) return;
-
-		final stage = (Lib.current != null) ? Lib.current.stage : null;
-		if (stage == null) return;
-
-		final win = FlxG.stage.window;
-		if (win == null) return;
+		forceFullWindow();
+		forceRatioScaleMode();
 
 		final bounds = win.display.bounds;
 		final dispW = bounds.width > 0 ? bounds.width : stage.stageWidth;
 		final dispH = bounds.height > 0 ? bounds.height : stage.stageHeight;
 		if (dispW <= 0 || dispH <= 0) return;
 
-		// ① 尺寸/位置只认脚本上报的值（见 noteWindowSize / geometryHook），
-		//    原生窗口从头到尾没被改过，读它只会读到满屏。
-		forceFullWindow();
-		forceRatioScaleMode();
-
-		// ② 缩放：以满屏为 1，手机上下限 0.45（再小就按不到了）
-		if (wantW <= 0) wantW = dispW;
-		if (wantH <= 0) wantH = dispH;
-		var s = Math.min(wantW / dispW, wantH / dispH);
-		// 再压一档：脚本算出来的窗口在 20:9 屏上还是偏大，按 0.86 收一点
-		s *= 0.86;
+		// 缩放：以满屏为 1，手机上下限 0.5（再小就按不到了）
+		var ww:Float = wantW;
+		var wh:Float = wantH;
+		if (ww <= 0) ww = dispW;
+		if (wh <= 0) wh = dispH;
+		var s = Math.min(ww / dispW, wh / dispH);
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 		if (s > 0.995) s = 1;
-		if (s < 0.45) s = 0.45;
+		if (s < 0.5) s = 0.5;
 
-		// ③ 位置：**只做居中**。
-		//    之前把脚本上报的窗口左上角 (wantX/wantY) 当绝对坐标换算过来，
-		//    只要脚本那边的「居中位置」和引擎这边的居中点差一点，整幅画面就会斜到一边去
-		//    （实测就是偏右下、背景不居中）。这里直接把内容钉在屏幕正中，
-		//    脚本的位移量先不参与，等居中/大小/按键这几件事定死再单独接回位移。
-		final boxW = FlxG.width * s;
-		final boxH = FlxG.height * s;
+		final a = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 
-		// ④ 位置：模组上报的是「窗口左上角 + 窗口尺寸」，坐标空间就是屏幕像素
-		//    （长边 x 短边，和它自己用的 MaxWinX/MaxWinY 一致）。
-		//    这里把**整个窗口矩形**投到画布上，再以它的**中心**对齐 ——
-		//    因为我们在手机上还要额外缩小一档（s 里那个 0.86），缩完左上角就不是居中位置了。
-		//    之前是拿「左上角落点」做减法，两个落点不同源、缩放后也不重合，于是：
-		//      静止时 → 偏右下；有位移时 → 差值和居中量互相抵消，看着就是「不动」。
-		final maxX:Float = funkin.utils.WindowUtil.get_monitorResolutionWidth();
-		final maxY:Float = funkin.utils.WindowUtil.get_monitorResolutionHeight();
-		var ox:Float = (FlxG.width - boxW) * 0.5;
-		var oy:Float = (FlxG.height - boxH) * 0.5;
-		if (maxX > 0 && maxY > 0)
-		{
-			final kX:Float = FlxG.width / maxX;
-			final kY:Float = FlxG.height / maxY;
-			// 模组窗口的中心点（它静止时报的落点，中心就是屏幕中心）
-			final pcx:Float = (wantX + wantW * 0.5) * kX;
-			final pcy:Float = (wantY + wantH * 0.5) * kY;
-			ox = pcx - boxW * 0.5;
-			oy = pcy - boxH * 0.5;
-		}
-
-		// 满屏且没有位移 = 就是普通状态，相机还原成原样
-		// （注意：不能在 s==1 时直接 return —— 模组有几段是把窗口**保持满屏**再甩出屏幕/滑回来，
-		//   那样位置动画会被这段短路整个吞掉，实机上就是「原版从屏幕外滑进来的段落没有了」。）
-		if (s == 1 && Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5 && alpha >= 0.999)
+		if (s == 1)
 		{
 			diag = 'C 满屏';
 			if (currentScale != 1)
@@ -338,8 +291,33 @@ class FakeWindow
 			return;
 		}
 
+		// 位置：窗口矩形中心对齐（v1 拿左上角做减法，所以偏左上）
+		if (!hasBase)
+		{
+			hasBase = true;
+			baseX = wantX;
+			baseY = wantY;
+		}
+
+		final kx = FlxG.width / dispW;
+		final ky = FlxG.height / dispH;
+		final boxW = FlxG.width * s;
+		final boxH = FlxG.height * s;
+
+		var ox:Float = (FlxG.width - boxW) * 0.5;
+		var oy:Float = (FlxG.height - boxH) * 0.5;
+		if (wantW > 0 && wantH > 0 && dispW > 0 && dispH > 0)
+		{
+			// 模组报的是「窗口左上角 + 窗口尺寸」，单位是屏幕像素
+			final pcx = (wantX + wantW * 0.5) * kx;
+			final pcy = (wantY + wantH * 0.5) * ky;
+			ox = pcx - boxW * 0.5;
+			oy = pcy - boxH * 0.5;
+			// 位移允许出屏（原版就是甩到屏幕外再滑回来），不夹
+		}
+
 		ensureBackdrop();
-		applyToCameras(s, ox, oy, alpha);
+		applyToCameras(s, ox, oy, a);
 		currentScale = s;
 
 		if ((diagTick++ % 15) == 0)
@@ -359,8 +337,6 @@ class FakeWindow
 		if (backdrop != null)
 		{
 			if (FlxG.cameras.list.indexOf(backdrop) == -1) FlxG.cameras.insert(backdrop, 0, false);
-			// 一定要判等：FlxCamera 的 width/height setter 会重建整块 render target，
-			// 每帧无条件赋值等于每帧重建一次 2400x1080 的画布。
 			if (backdrop.width != FlxG.width) backdrop.width = FlxG.width;
 			if (backdrop.height != FlxG.height) backdrop.height = FlxG.height;
 			return;
@@ -373,26 +349,23 @@ class FakeWindow
 	}
 
 	/**
-	 * 只改 `zoom`、相机的 `x/y` 和相机底色，**绝不动视口尺寸**。
-	 * 改 `cam.width/height` 会让 Flixel 每帧重建该相机的 render target，
-	 * 模组的窗口尺寸是 tween 连续变的，等于每帧重建四个画布 —— 手机上就是全曲掉帧。
-	 * 露出来的部分不靠视口裁，而是把相机底色设成全透明，让底下那层全屏黑透上来。
+	 * v1 的做法：视口和 zoom 一起缩。这样内容真的是一个「窗口」，
+	 * 露出来的部分由底部全屏黑相机填。
 	 */
 	static function applyToCameras(s:Float, ox:Float, oy:Float, a:Float):Void
 	{
 		final list = FlxG.cameras.list;
 
-		for (cam in list)
+		for (cam in list.copy())
 		{
-			if (cam == null) continue;
-			if (cam == backdrop) continue;
-			// 白名单，不是黑名单：只有「内容相机」会被缩，camHUD/camOther 只跟随位移，
-			// 其它一切相机（hitbox、虚拟键、暂停界面、选人、后台）**一律不碰**。
-			// 之前的写法是「注册过豁免的才跳过」，漏掉一个 —— 比如暂停界面重建相机、
-			// 选人临时挂的 pad 相机 —— 那个相机就整块跟着缩了，按键也跟着错位。
+			if (cam == null || cam == backdrop) continue;
+			if (exempt.indexOf(cam) != -1) continue;
+
 			final isContent = (cam == FlxG.camera);
 			final isFollow = (follow.indexOf(cam) != -1);
+			// 白名单：只有内容相机和指定的跟随相机参与，其余（hitbox / 虚拟键 / 暂停 / 选人）一律不碰
 			if (!isContent && !isFollow) continue;
+
 			final isAlphaExempt = alphaExempt.indexOf(cam) != -1;
 
 			var st = state.get(cam);
@@ -414,9 +387,11 @@ class FakeWindow
 				state.set(cam, st);
 			}
 
-			// 窗口透明度：桌面端是「整个窗口变透明」，手机上等于画面淡到黑底。
-			// 之前 FakeWindow.alpha 只存不用，模组 800 拍那段 `setWindowAlpha(0.0001, 0)`
-			// （窗口整块消失、像被切到后台）在手机上完全没发生。
+			// 模组自己改了 zoom / 尺寸（FNF 每拍的 camZooming），先还原成「模组想要的值」
+			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
+			if (cam.width != st.appliedW) st.baseW = cam.width / st.s;
+			if (cam.height != st.appliedH) st.baseH = cam.height / st.s;
+
 			if (!isAlphaExempt)
 			{
 				final targetA = st.baseA * a;
@@ -425,32 +400,28 @@ class FakeWindow
 
 			if (!isContent)
 			{
-				// 不缩放，但跟着窗口位移（否则窗口甩出去的时候 HUD 纹丝不动，看着就像没跟着走）
-				if (follow.indexOf(cam) != -1)
-				{
-					if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
-					if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
-				}
+				// 免缩放，但跟着窗口位移（HUD 不跟着走会像没动）
+				if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
+				if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
 				continue;
 			}
 
-			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改）。
-			// 但**只在没在缩放的时候**跟随它：窗口期如果还跟随，等于每帧把「我们乘过 s 的 zoom」
-			// 当成模组的新意图、再除一次 s 当基准，缩放会被自己逐帧抵消掉，
-			// 画面不缩却还在偏移 —— 表现就是内容往一边飘、另一半全黑。
-			if (st.s >= 0.999 && Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom;
-
+			// 视口 + zoom 同步缩，和 v1 一致
 			final newZ = st.baseZ * s;
+			final newW = Math.round(st.baseW * s);
+			final newH = Math.round(st.baseH * s);
+
 			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
-
-			// 底色透明：缩出来的边缘由 backdrop 的纯黑填，不会露出该相机自己的背景色
+			if (cam.width != newW) cam.width = newW;
+			if (cam.height != newH) cam.height = newH;
+			if (cam.x != ox) cam.x = ox;
+			if (cam.y != oy) cam.y = oy;
 			if (cam.bgColor != 0x00000000) cam.bgColor = 0x00000000;
-
-			cam.x = ox;
-			cam.y = oy;
 
 			st.s = s;
 			st.appliedZ = newZ;
+			st.appliedW = newW;
+			st.appliedH = newH;
 		}
 	}
 
@@ -464,15 +435,15 @@ class FakeWindow
 			if (cam == null || st == null) continue;
 
 			cam.zoom = st.baseZ;
-			cam.alpha = st.baseA;
-			cam.x = st.baseX;
-			cam.y = st.baseY;
-			cam.bgColor = st.baseBg;
 			cam.width = Math.round(st.baseW);
 			cam.height = Math.round(st.baseH);
 			cam.x = st.baseX;
 			cam.y = st.baseY;
-			// 相机 alpha 不恢复：Suki 自己用 camHUD.alpha 做演出，我们覆盖就是全黑
+			cam.alpha = st.baseA;
+			cam.bgColor = st.baseBg;
+			// 再写一次位置：改视口会重算 render target
+			cam.x = st.baseX;
+			cam.y = st.baseY;
 		}
 
 		state.clear();
