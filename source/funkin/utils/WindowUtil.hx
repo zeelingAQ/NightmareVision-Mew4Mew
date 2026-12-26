@@ -119,12 +119,11 @@ class WindowUtil
 	static inline function get_windowY():Int
 	{
 		#if (android || ios || fakewindow)
-		// 和 get_windowX 对称：模组拿它当「窗口垂直居中时的 y」做基准。
-		// 之前直接返回 window.y（被压回满屏后恒为 0），脚本的所有 y 演出都从 0 起算，
-		// 于是画面被整体往上推（实机上窗口顶到偏上、人像和背景都偏）。
-		final bb = FlxG.stage.window.display.bounds;
-		final dh = Math.min(bb.width, bb.height);
-		return Std.int((dh - dh / 1.33) * 0.5);
+		// 模组的窗口高 = get_windowHeight() = 整屏高（window.hx 里 DefaultWinH 就是这么来的），
+		// 窗口在垂直方向本来就顶满屏幕，居中 y 恒为 0。
+		// 之前这里按 (屏高 - 屏高/1.33)/2 给了一个「居中值」，等于让脚本把画面整体往下推，
+		// 实机上就是人像和背景偏下。
+		return 0;
 		#else
 		return FlxG.stage.window.y;
 		#end

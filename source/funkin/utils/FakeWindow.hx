@@ -268,13 +268,20 @@ class FakeWindow
 		FlxG.cameras.insert(backdrop, 0, false);
 	}
 
+	/**
+	 * 只改 `zoom`、相机的 `x/y` 和相机底色，**绝不动视口尺寸**。
+	 * 改 `cam.width/height` 会让 Flixel 每帧重建该相机的 render target，
+	 * 模组的窗口尺寸是 tween 连续变的，等于每帧重建四个画布 —— 手机上就是全曲掉帧。
+	 * 露出来的部分不靠视口裁，而是把相机底色设成全透明，让底下那层全屏黑透上来。
+	 */
 	static function applyToCameras(s:Float, ox:Float, oy:Float):Void
 	{
 		final list = FlxG.cameras.list;
 
-		for (cam in list.copy())
+		for (cam in list)
 		{
-			if (cam == null || cam == backdrop) continue;
+			if (cam == null) continue;
+			if (cam == backdrop) continue;
 			if (exempt.indexOf(cam) != -1) continue;
 
 			var st = state.get(cam);
@@ -290,30 +297,26 @@ class FakeWindow
 					appliedH: cam.height,
 					appliedZ: cam.zoom,
 					baseA: cam.alpha,
+					baseBg: cam.bgColor,
 					s: 1
 				};
 				state.set(cam, st);
 			}
 
-			// 模组自己可能改了 zoom / 尺寸（FNF 的 camZooming 每拍都会改），先还原成「模组想要的值」
+			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改），先还原成「模组想要的值」
 			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
-			if (cam.width != st.appliedW) st.baseW = cam.width / st.s;
-			if (cam.height != st.appliedH) st.baseH = cam.height / st.s;
 
 			final newZ = st.baseZ * s;
-			final newW = Math.round(st.baseW * s);
-			final newH = Math.round(st.baseH * s);
-
 			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
-			if (cam.width != newW) cam.width = newW;
-			if (cam.height != newH) cam.height = newH;
-			if (cam.x != ox) cam.x = ox;
-			if (cam.y != oy) cam.y = oy;
+
+			// 底色透明：缩出来的边缘由 backdrop 的纯黑填，不会露出该相机自己的背景色
+			if (cam.bgColor != 0x00000000) cam.bgColor = 0x00000000;
+
+			if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
+			if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
 
 			st.s = s;
 			st.appliedZ = newZ;
-			st.appliedW = newW;
-			st.appliedH = newH;
 		}
 	}
 
@@ -327,6 +330,7 @@ class FakeWindow
 			if (cam == null || st == null) continue;
 
 			cam.zoom = st.baseZ;
+			cam.bgColor = st.baseBg;
 			cam.width = Math.round(st.baseW);
 			cam.height = Math.round(st.baseH);
 			cam.x = st.baseX;
@@ -350,6 +354,7 @@ private typedef CamState =
 	var appliedH:Int;
 	var appliedZ:Float;
 	var baseA:Float;
+	var baseBg:FlxColor;
 	var s:Float;
 }
 #end

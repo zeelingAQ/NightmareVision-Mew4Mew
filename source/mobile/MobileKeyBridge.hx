@@ -117,6 +117,19 @@ class MobileKeyBridge
 		if (id == TouchInputID.DOWN) return FlxKey.DOWN;
 		if (id == TouchInputID.A) return FlxKey.ENTER;
 		if (id == TouchInputID.B) return FlxKey.ESCAPE;
+
+		// 第二套方向键（LEFT_FULL / 双排布局）
+		if (id == TouchInputID.LEFT2) return FlxKey.LEFT;
+		if (id == TouchInputID.RIGHT2) return FlxKey.RIGHT;
+		if (id == TouchInputID.UP2) return FlxKey.UP;
+		if (id == TouchInputID.DOWN2) return FlxKey.DOWN;
+
+		// 演奏界面的判定区：这四个 ID 之前没映射，等于整片判定区按不到，
+		// 只有屏幕上的虚拟方向键能用（实机上就是「一些按键不能用」）。
+		if (id == TouchInputID.NOTE_LEFT) return FlxKey.LEFT;
+		if (id == TouchInputID.NOTE_RIGHT) return FlxKey.RIGHT;
+		if (id == TouchInputID.NOTE_UP) return FlxKey.UP;
+		if (id == TouchInputID.NOTE_DOWN) return FlxKey.DOWN;
 		return null;
 	}
 
@@ -134,7 +147,9 @@ class MobileKeyBridge
 
 		for (btn in buttons)
 		{
-			if (btn == null || !btn.exists || !btn.visible) continue;
+			// 注意不要用 visible 过滤：演奏界面的判定区（hitbox）是被故意设成不可见的，
+			// 它只靠公告矩形接输入。按 visible 过滤等于判定期整片按不到。
+			if (btn == null || !btn.exists || !btn.alive) continue;
 			if (btn.IDs == null || btn.IDs.length == 0) continue;
 			if (!touch.overlaps(btn, cam)) continue;
 
