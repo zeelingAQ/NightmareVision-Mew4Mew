@@ -95,6 +95,44 @@ class MobileKeyBridge
 		}
 	}
 
+	/**
+	 * 同时认一批 pad，而不是「一个」。
+	 * 选人（charSelectPad）和暂停（子状态自己的 pad）都是临时换 pad：
+	 * 只要哪一处没换过来、或者换的顺序和 hitTest 取的那台相机对不上，
+	 * 整套按键就画得出来但按不动。这里把所有「可见且 active」的 pad 都收进来，
+	 * 点到哪个算哪个，不再依赖某一次赋值的时序。
+	 */
+	static function getActivePads():Array<Dynamic>
+	{
+		var out:Array<Dynamic> = [];
+
+		if (MusicBeatState.instance != null && MusicBeatState.instance.virtualPad != null)
+			out.push(MusicBeatState.instance.virtualPad);
+
+		var state = FlxG.state;
+		if (state != null)
+		{
+			var sub = state.subState;
+			if (sub != null && Std.isOfType(sub, MusicBeatSubstate))
+			{
+				var mbs:MusicBeatSubstate = cast sub;
+				if (mbs.virtualPad != null && out.indexOf(mbs.virtualPad) == -1)
+					out.push(mbs.virtualPad);
+			}
+		}
+
+		// 只留真正在用的：隐藏掉的旧 pad 留在 list 里会抢点击
+		out = out.filter(function(p:Dynamic) {
+			if (p == null) return false;
+			final v = Reflect.field(p, 'visible');
+			final a = Reflect.field(p, 'active');
+			final e = Reflect.field(p, 'exists');
+			return (v == null || v == true) && (a == null || a == true) && (e == null || e == true);
+		});
+
+		return out;
+	}
+
 	static function getActivePad():Dynamic
 	{
 		var state = FlxG.state;
@@ -259,8 +297,8 @@ class MobileKeyBridge
 			return;
 		}
 
-		final pad:Dynamic = getActivePad();
-		if (pad == null)
+		final pads:Array<Dynamic> = getActivePads();
+		if (pads.length == 0)
 		{
 			releaseAll();
 			clearTouches();
@@ -276,15 +314,11 @@ class MobileKeyBridge
 		{
 			if (touchKeys.exists(touch.touchPointID)) continue;
 
-			var hit = hitTest(pad, touch);
-
-			// active pad 没命中时，再试一次当前 state 自己挂的那个 pad。
-			// 选人/暂停这些界面会临时换 pad（charSelectPad / 子状态自己的 pad），
-			// 只要有一处没换过来，按键就整片失灵。
-			if (hit == null)
+			var hit = null;
+			for (p in pads)
 			{
-				final inst = MusicBeatState.instance;
-				if (inst != null && inst.virtualPad != null && inst.virtualPad != pad) hit = hitTest(inst.virtualPad, touch);
+				hit = hitTest(p, touch);
+				if (hit != null) break;
 			}
 			if (hit == null) continue;
 
