@@ -134,6 +134,25 @@ class MobileKeyBridge
 	}
 
 
+	/**
+	 * 备用命中：自己按 stage 像素 -> 相机逻辑坐标换算，再和按钮矩形比。
+	 * `touch.overlaps` 在相机 x/y、zoom、scroll 三者有任何一项不是默认值时会偏，
+	 * 选人/暂停这些界面就整片按不到 —— 两条判定取并集，能按到的就不该漏。
+	 */
+	static function geomHit(btn:TouchButton, touch:FlxTouch, cam:FlxCamera):Bool
+	{
+		final stW:Float = FlxG.stage.stageWidth;
+		final stH:Float = FlxG.stage.stageHeight;
+		if (stW <= 0 || stH <= 0) return false;
+
+		final gx = (touch.screenX * FlxG.width / stW - cam.x) / cam.zoom + cam.scroll.x;
+		final gy = (touch.screenY * FlxG.height / stH - cam.y) / cam.zoom + cam.scroll.y;
+
+		final x1 = btn.x;
+		final y1 = btn.y;
+		return gx >= x1 && gx <= x1 + btn.width && gy >= y1 && gy <= y1 + btn.height;
+	}
+
 	static function hitTest(pad:Dynamic, touch:FlxTouch):Null<{key:FlxKey, btn:TouchButton}>
 	{
 		final buttons:Array<TouchButton> = Reflect.field(pad, 'buttons');
@@ -151,7 +170,7 @@ class MobileKeyBridge
 			// 它只靠公告矩形接输入。按 visible 过滤等于判定期整片按不到。
 			if (btn == null || !btn.exists || !btn.alive) continue;
 			if (btn.IDs == null || btn.IDs.length == 0) continue;
-			if (!touch.overlaps(btn, cam)) continue;
+			if (!touch.overlaps(btn, cam) && !geomHit(btn, touch, cam)) continue;
 
 			final key:Null<FlxKey> = keyFor(btn.IDs[0]);
 			if (key == null) continue;

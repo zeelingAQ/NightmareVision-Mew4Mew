@@ -635,6 +635,9 @@ class PlayState extends MusicBeatState
 		// camHUD（分数/血条/箭头）保持原尺寸，不跟着窗口缩；camOther 同样豁免。
 		funkin.utils.FakeWindow.registerExemptCamera(camHUD);
 		funkin.utils.FakeWindow.registerExemptCamera(camOther);
+		// 免缩放，但要跟着窗口一起位移（用户：HUD 得跟着一块动）
+		funkin.utils.FakeWindow.registerFollowCamera(camHUD);
+		funkin.utils.FakeWindow.registerFollowCamera(camOther);
 		
 		persistentUpdate = true;
 		persistentDraw = true;

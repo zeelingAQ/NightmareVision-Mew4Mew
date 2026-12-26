@@ -60,6 +60,13 @@ class WindowUtil
 		// 手机上必须给**手机屏幕的宽**（横屏取长边），否则算出来的是桌面尺寸，窗口比例全错。
 		final b = FlxG.stage.window.display.bounds;
 		final w = Math.max(b.width, b.height);
+		final h = Math.min(b.width, b.height);
+
+		// 模组拿它算窗口宽：DefaultWinW = get_windowWidth() / 1.33。
+		// 桌面端「屏宽/1.33」意味着窗口占屏宽 75%、占屏高 100%（16:9 屏）。
+		// 手机屏是 20:9，直接拿物理长边 2400 去除，窗口会占到 75% 宽 —— 比原版那圈黑边小得多，
+		// 看起来就是「放得有点大」。按等效 16:9 屏宽（短边*16/9）算，占比才和桌面一致。
+		if (h > 0) return Std.int(h * 16 / 9);
 		if (w > 0) return Std.int(w);
 		final ww = FlxG.stage.window.width;
 		return ww > 0 ? Std.int(ww) : Std.int(FlxG.stage.stageWidth);
@@ -103,7 +110,12 @@ class WindowUtil
 		// 比真正的居中 x（298）右了 98 像素 —— 所有以它为基准的位移都整体偏右。
 		final bb = FlxG.stage.window.display.bounds;
 		final dw = Math.max(bb.width, bb.height);
-		return Std.int((dw - dw / 1.33) * 0.5 / 1.33);
+		final dh = Math.min(bb.width, bb.height);
+		// 和 get_windowWidth 必须用同一个窗口宽，否则脚本算出来的「居中位置」和引擎的居中点差一截，
+		// 画面就会整体偏到一边去。
+		final baseW:Float = (dh > 0) ? dh * 16 / 9 : dw;
+		final winW:Float = baseW / 1.33;
+		return Std.int((dw - winW) * 0.5 / 1.33);
 		#else
 		return FlxG.stage.window.x;
 		#end

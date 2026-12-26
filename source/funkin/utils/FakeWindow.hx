@@ -42,6 +42,9 @@ class FakeWindow
 	/** 不参与缩放/位移的相机（HUD、其它层、触控按键所在的相机）。 */
 	static var exempt:Array<FlxCamera> = [];
 
+	/** 免缩放、但要跟着窗口一起位移的相机（camHUD / camOther）。 */
+	static var follow:Array<FlxCamera> = [];
+
 	/**
 	 * 不参与「窗口透明度」的相机（只有虚拟按键那几个）。
 	 * 桌面端窗口整体透明时连 HUD 一起看不见，所以内容相机和 camHUD 都要跟着淡；
@@ -145,6 +148,12 @@ class FakeWindow
 	}
 
 	/** 注册一个「不要跟着缩小」的相机（hitbox / 十字键 / 暂停键）。 */
+	/** 免缩放，但位置跟着窗口走（HUD 要跟着窗口动，只是不缩）。 */
+	public static function registerFollowCamera(cam:FlxCamera):Void
+	{
+		if (cam != null && follow.indexOf(cam) == -1) follow.push(cam);
+	}
+
 	public static function registerAlphaExemptCamera(cam:FlxCamera):Void
 	{
 		if (cam != null && alphaExempt.indexOf(cam) == -1) alphaExempt.push(cam);
@@ -347,7 +356,16 @@ class FakeWindow
 				if (Math.abs(cam.alpha - targetA) > 0.001) cam.alpha = targetA;
 			}
 
-			if (isExempt) continue;
+			if (isExempt)
+			{
+				// 不缩放，但跟着窗口位移（否则窗口甩出去的时候 HUD 纹丝不动，看着就像没跟着走）
+				if (follow.indexOf(cam) != -1)
+				{
+					if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
+					if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
+				}
+				continue;
+			}
 
 			// 模组自己会改 zoom（FNF 每拍的 camZooming 都会改）。
 			// 但**只在没在缩放的时候**跟随它：窗口期如果还跟随，等于每帧把「我们乘过 s 的 zoom」
@@ -380,6 +398,8 @@ class FakeWindow
 
 			cam.zoom = st.baseZ;
 			cam.alpha = st.baseA;
+			cam.x = st.baseX;
+			cam.y = st.baseY;
 			cam.bgColor = st.baseBg;
 			cam.width = Math.round(st.baseW);
 			cam.height = Math.round(st.baseH);
