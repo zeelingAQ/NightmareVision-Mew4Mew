@@ -393,7 +393,14 @@ class ClientPrefs
 		
 		if (FlxG.save.data.mute != null) FlxG.sound.muted = FlxG.save.data.mute;
 		
+		#if (android || ios)
+		// 手机上不要跟着屏幕刷新率跑：默认取 60。第一次启动时按屏幕刷新率（120/144/240）设，
+		// 等于让 2400x1080 的全屏渲染一路拉满，GPU 顶着、温度上来再降频，
+		// 表现就是「所有曲子都在掉帧」。桌面端保持原逻辑。
+		if (FlxG.save.data.framerate == null) framerate = 60;
+		#else
 		if (FlxG.save.data.framerate == null) framerate = Std.int(FlxMath.bound(FlxG.stage.application.window.displayMode.refreshRate, 60, 400));
+		#end
 		
 		changeFps(framerate);
 		
@@ -415,7 +422,13 @@ class ClientPrefs
 	 */
 	public static function changeFps(fps:Int = 60)
 	{
+		#if (android || ios)
+		// 上限 120：旧存档里可能是 218/240（以前直接抄了屏幕刷新率），也可能开了「解锁帧率」，
+		// 手机上一律夹回 [60,120]，否则就是全曲掉帧 + 发热。
+		fps = Std.int(FlxMath.bound(fps <= 0 ? 120 : fps, 60, 120));
+		#else
 		fps = unlockedFramerate ? 0 : Std.int(FlxMath.bound(fps, 60, 400));
+		#end
 		
 		if (fps > FlxG.drawFramerate)
 		{

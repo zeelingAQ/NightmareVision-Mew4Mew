@@ -81,6 +81,7 @@ class FakeWindow
 	 */
 	public static function noteWindowSize(w:Int, h:Int):Void
 	{
+		externalWindowScript = true;
 		if (w > 0) wantW = w;
 		if (h > 0) wantH = h;
 	}
@@ -88,6 +89,7 @@ class FakeWindow
 	/** 同上，位置只记录（手机上窗口一律居中）。 */
 	public static function noteWindowMove(x:Int, y:Int):Void
 	{
+		externalWindowScript = true;
 		wantX = x;
 		wantY = y;
 	}
@@ -107,11 +109,13 @@ class FakeWindow
 				resize: function(w:Int, h:Int, byWidth:Bool, byHeight:Bool)
 				{
 					// 只认真正被改的那一边：set_width 内部也会走 resize(value, __height)
+					externalWindowScript = true;
 					if (byWidth && w > 0) wantW = w;
 					if (byHeight && h > 0) wantH = h;
 				},
 				move: function(x:Int, y:Int)
 				{
+					externalWindowScript = true;
 					wantX = x;
 					wantY = y;
 				}
@@ -206,6 +210,18 @@ class FakeWindow
 	/** 把「想要的窗口几何」投射到内容相机上。 */
 	public static function apply():Void
 	{
+		// 没有模组脚本碰窗口的曲子（绝大多数）每帧只做这一次判断就退出：
+		// 底下那些 forceFullWindow / 读 display.bounds 都是原生调用，没必要每首歌每帧都跑。
+		if (!externalWindowScript)
+		{
+			if (currentScale != 1)
+			{
+				restoreAllCameras();
+				currentScale = 1;
+			}
+			return;
+		}
+
 		installGeometryHook();
 
 		if (FlxG.game == null) return;
