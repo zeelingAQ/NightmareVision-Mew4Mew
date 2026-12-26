@@ -291,8 +291,12 @@ class WindowUtil
 	public static function setWindowSize(width:Int, height:Int):Void
 	{
 		#if (android || ios || fakewindow)
+		// 只记录，**不要在这里 apply**：
+		// 模组 onUpdate 每帧会连着调 setWindowSize / setWindowPosition / set_opacity 三次，
+		// 每次 apply 都用「新的尺寸 + 还没更新的位置」算一遍 —— 一帧内画面被摆到两三个不同位置，
+		// 看起来就是一抖一抖的，而且每帧多跑三遍原生窗口调用和全相机遍历（卡顿源）。
+		// 统一交给 FakeWindow 的 ENTER_FRAME 每帧做一次。
 		FakeWindow.noteWindowSize(width, height);
-		FakeWindow.apply();
 		#else
 		FlxG.stage.window.width = width;
 		FlxG.stage.window.height = height;
@@ -304,7 +308,6 @@ class WindowUtil
 		#if (android || ios || fakewindow)
 		// 不碰原生窗口：位置只交给假窗口用（写进去会让 Android 上窗口整体偏移，露出灰边）
 		FakeWindow.noteWindowMove(x, y);
-		FakeWindow.apply();
 		#else
 		FlxG.stage.window.x = x;
 		FlxG.stage.window.y = y;
