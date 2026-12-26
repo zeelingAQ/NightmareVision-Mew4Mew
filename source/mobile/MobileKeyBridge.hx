@@ -215,13 +215,13 @@ class MobileKeyBridge
 		}
 		if (t != null)
 		{
-			FlxG.mouse.screenX = t.screenX;
-			FlxG.mouse.screenY = t.screenY;
+			FlxG.mouse.x = t.x;
+			FlxG.mouse.y = t.y;
 		}
 		else
 		{
-			FlxG.mouse.screenX = -100000;
-			FlxG.mouse.screenY = -100000;
+			FlxG.mouse.x = -100000;
+			FlxG.mouse.y = -100000;
 		}
 	}
 
