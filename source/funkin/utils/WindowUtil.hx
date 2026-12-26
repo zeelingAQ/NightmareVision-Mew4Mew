@@ -21,7 +21,7 @@ class WindowUtil
 	 */
 	public static var monitorResolutionHeight(get, never):Float;
 	
-	static function get_monitorResolutionWidth():Float
+	public static function get_monitorResolutionWidth():Float
 	{
 		final b = FlxG.stage.window.display.bounds;
 		// 安卓上 display.bounds 常常还是竖屏的（宽 < 高），拿来当「屏幕宽」会把窗口算错。
@@ -33,7 +33,7 @@ class WindowUtil
 		#end
 	}
 	
-	static function get_monitorResolutionHeight():Float
+	public static function get_monitorResolutionHeight():Float
 	{
 		final b = FlxG.stage.window.display.bounds;
 		#if (android || ios || fakewindow)
@@ -53,7 +53,7 @@ class WindowUtil
 	 */
 	public static var windowWidth(get, never):Int;
 	
-	static inline function get_windowWidth():Int
+	public static inline function get_windowWidth():Int
 	{
 		#if (android || ios || fakewindow)
 		// 模组的 window.hx 用 `get_windowWidth() / 1.33` 算默认窗口宽（≈ 屏宽的 3/4）。
@@ -80,7 +80,7 @@ class WindowUtil
 	 */
 	public static var windowHeight(get, never):Int;
 	
-	static inline function get_windowHeight():Int
+	public static inline function get_windowHeight():Int
 	{
 		#if (android || ios || fakewindow)
 		final b = FlxG.stage.window.display.bounds;
@@ -98,7 +98,7 @@ class WindowUtil
 	 */
 	public static var windowX(get, set):Int;
 	
-	static inline function get_windowX():Int
+	public static inline function get_windowX():Int
 	{
 		#if (android || ios || fakewindow)
 		// 手机上窗口永远满屏，x 恒为 0；但模组用 get_windowX() 当「窗口居中时的位置」做基准。
@@ -132,7 +132,7 @@ class WindowUtil
 	 */
 	public static var windowY(get, set):Int;
 	
-	static inline function get_windowY():Int
+	public static inline function get_windowY():Int
 	{
 		#if (android || ios || fakewindow)
 		// 模组的窗口高 = get_windowHeight() = 整屏高（window.hx 里 DefaultWinH 就是这么来的），
