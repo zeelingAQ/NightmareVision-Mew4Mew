@@ -232,10 +232,14 @@ class MobileKeyBridge
 				final stH2:Float = (FlxG.stage != null) ? FlxG.stage.stageHeight : FlxG.height;
 				final kx:Float = (stW2 > 0) ? FlxG.width / stW2 : 1;
 				final ky:Float = (stH2 > 0) ? FlxG.height / stH2 : 1;
-				final sx:Float = touch.screenX * kx;
-				final sy:Float = touch.screenY * ky;
-				hit = sx >= screenRect.x && sx <= screenRect.right
-					&& sy >= screenRect.y && sy <= screenRect.bottom;
+				// getScreenBounds 到底返回逻辑尺度还是窗口像素尺度，取决于相机与缩放模式，
+				// 不能押一种。两个尺度都比一遍，任一命中就算中。
+				final rL:Float = screenRect.x, rR:Float = screenRect.right;
+				final rT:Float = screenRect.y, rB:Float = screenRect.bottom;
+				final sxL:Float = touch.screenX * kx;
+				final syL:Float = touch.screenY * ky;
+				hit = (sxL >= rL && sxL <= rR && syL >= rT && syL <= rB)
+					|| (touch.screenX >= rL && touch.screenX <= rR && touch.screenY >= rT && touch.screenY <= rB);
 			}
 			if (!hit) continue;
 

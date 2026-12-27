@@ -276,7 +276,8 @@ class FakeWindow
 		if (!Math.isFinite(s)) s = 1;
 		if (s > 1) s = 1;
 		if (s > 0.995) s = 1;
-		if (s < 0.5) s = 0.5;
+		// 缩放下限：再小箭头就点不准了（方案文档建议 >= 0.6）
+		if (s < 0.6) s = 0.6;
 
 		final a = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
 
@@ -387,10 +388,8 @@ class FakeWindow
 				state.set(cam, st);
 			}
 
-			// 模组自己改了 zoom / 尺寸（FNF 每拍的 camZooming），先还原成「模组想要的值」
+			// 模组自己改了 zoom（FNF 每拍的 camZooming），先还原成「模组想要的值」再乘系数
 			if (Math.abs(cam.zoom - st.appliedZ) > 0.0001) st.baseZ = cam.zoom / st.s;
-			if (cam.width != st.appliedW) st.baseW = cam.width / st.s;
-			if (cam.height != st.appliedH) st.baseH = cam.height / st.s;
 
 			if (!isAlphaExempt)
 			{
@@ -398,25 +397,24 @@ class FakeWindow
 				if (Math.abs(cam.alpha - targetA) > 0.001) cam.alpha = targetA;
 			}
 
-			// camHUD / camOther 也要跟内容一起缩：桌面原版窗口缩小时，
-			// 分数、血条、箭头都在窗口里面跟着缩。只有触控按键那一层不缩（exempt）。
-
-			// 视口 + zoom 同步缩，和 v1 一致
-			final newZ = st.baseZ * s;
-			final newW = Math.round(st.baseW * s);
-			final newH = Math.round(st.baseH * s);
-
-			if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
-			if (cam.width != newW) cam.width = newW;
-			if (cam.height != newH) cam.height = newH;
-			if (cam.x != ox) cam.x = ox;
-			if (cam.y != oy) cam.y = oy;
-			if (cam.bgColor != 0x00000000) cam.bgColor = 0x00000000;
+			// 【关键】只动 zoom 和位置，**绝不动 width / height**。
+			// 动视口会让 Flixel 每帧重建 render target（掉帧），而且和 zoom 叠成二次缩放：
+			// 内容被缩 s*s，位置往左上跑，触控换算的基准也跟着变 —— 灰边、偏左上、按键按不动
+			// 全是从这里来的。这是「缩小 + 视口裁切」两套一起上才会有的病。
+			if (isContent)
+			{
+				final newZ = st.baseZ * s;
+				if (Math.abs(cam.zoom - newZ) > 0.0001) cam.zoom = newZ;
+				if (cam.bgColor != 0x00000000) cam.bgColor = 0x00000000;
+			}
+			// HUD / camOther 不缩，但跟着窗口一起位移（不跟会像钉在屏幕上）
+			if (Math.abs(cam.x - ox) > 0.5) cam.x = ox;
+			if (Math.abs(cam.y - oy) > 0.5) cam.y = oy;
 
 			st.s = s;
-			st.appliedZ = newZ;
-			st.appliedW = newW;
-			st.appliedH = newH;
+			st.appliedZ = cam.zoom;
+			st.appliedW = cam.width;
+			st.appliedH = cam.height;
 		}
 	}
 
