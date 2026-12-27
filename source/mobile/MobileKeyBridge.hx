@@ -392,8 +392,11 @@ class MobileKeyBridge
 	 * 要等**一帧后的 `update()`** 才降成 PRESSED。也就是说「press 一次」会让
 	 * `FlxG.keys.justPressed.*` 连 2 帧为 true —— 菜单就会走两格。
 	 *
-	 * 这里 press 之后把 `last` 同步成 JUST_PRESSED，等于替它提前走过那一帧，
-	 * 于是 justPressed 精确只占 1 帧。
+	 * 但**绝对不能**手动把 last 同步成 JUST_PRESSED：preUpdate 里 press 之后，
+	 * 同一帧紧跟着就会跑 `FlxG.inputs.update()`，那一步看到 last==current==JUST_PRESSED
+	 * 会立刻把 current 降成 PRESSED —— 到脚本读 justPressed 时已经是 false。
+	 * 演奏界面读 pressed 所以照样能用，选人/暂停读 justPressed 就整片按不动。
+	 * 这里只调 press()，剩下的交给 Flixel 自己的状态机。
 	 */
 	static function pressKey(code:Int):Void
 	{
@@ -401,7 +404,6 @@ class MobileKeyBridge
 		if (input == null) return;
 
 		input.press();
-		input.last = input.current;
 	}
 
 	/** 同理：release() 之后把 last 同步成 JUST_RELEASED，justReleased 也只占 1 帧。 */
@@ -411,7 +413,6 @@ class MobileKeyBridge
 		if (input == null) return;
 
 		input.release();
-		input.last = input.current;
 	}
 }
 #end

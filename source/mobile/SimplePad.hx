@@ -162,9 +162,9 @@ class SimplePad
 	{
 		var input:Dynamic = @:privateAccess FlxG.keys._keyListMap.get(code);
 		if (input == null) return;
+		// 只调 press()，不要动 last：preUpdate 之后同一帧就会跑 FlxG.inputs.update()，
+		// 手动把 last 设成 JUST_PRESSED 会让它在那一帧里被降成 PRESSED，justPressed 永远读不到。
 		input.press();
-		// 让 justPressed 只占 1 帧，菜单不会一下跳两格
-		input.last = input.current;
 	}
 
 	static function release(code:Int):Void
@@ -172,7 +172,6 @@ class SimplePad
 		var input:Dynamic = @:privateAccess FlxG.keys._keyListMap.get(code);
 		if (input == null) return;
 		input.release();
-		input.last = input.current;
 	}
 
 	static function releaseTouch(touchId:Int):Void
