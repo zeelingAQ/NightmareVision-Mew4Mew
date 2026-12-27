@@ -2076,6 +2076,12 @@ class PlayState extends MusicBeatState
 		// （同脚本里的 `canPause = false` 写的是 PlayState 的 private 字段，实际写不进去。）
 		final selecting:Bool = (playbackRate <= 0 && !endingSong && !isDead && !subOpen);
 
+		// 选人这一屏改用 SimplePad（自绘按钮 + 纯屏幕矩形命中），
+		// 原来那套 MobileVirtualPad 在这屏画得出但按不动。
+		#if (android || ios)
+		mobile.SimplePad.selecting = selecting;
+		#end
+
 		if (selecting != charSelectMode)
 		{
 			charSelectMode = selecting;
@@ -2092,6 +2098,10 @@ class PlayState extends MusicBeatState
 					funkin.utils.FakeWindow.registerExemptCamera(charSelectPadCam);
 					charSelectPad.cameras = [charSelectPadCam];
 					add(charSelectPad);
+					// 这一屏的按键已经交给 SimplePad（自绘、纯屏幕矩形命中），
+					// 原 pad 只留个空壳当状态标记，别再画出来和它叠在一起。
+					charSelectPad.visible = false;
+					charSelectPad.active = false;
 
 					// 按键桥只认 state.virtualPad，不挂上去就等于没接线（按了没反应）
 					padBeforeCharSelect = virtualPad;

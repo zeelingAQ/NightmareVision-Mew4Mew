@@ -83,6 +83,12 @@ class MobileKeyBridge
 		touchButtons.clear();
 	}
 
+	public static function releaseAllHeld():Void
+	{
+		releaseAll();
+		clearTouches();
+	}
+
 	static function releaseAll():Void
 	{
 		for (code in [for (k in held.keys()) k])
@@ -289,6 +295,11 @@ class MobileKeyBridge
 		// 鼠标恰好停在猫身上，于是「按任何地方」都被判成点到了猫 —— 按一次 A 就弹一次彩蛋。
 		// 这里每帧把鼠标钉到第一根手指上；没有手指就挪到屏幕外，让 overlaps 必然失败。
 		syncMouseToTouch();
+
+		// 选人 / 暂停这两屏交给 SimplePad：纯屏幕矩形命中，只做一次窗口像素 -> 逻辑像素换算，
+		// 不再经过 FlxCamera 的 zoom / scroll / getScreenBounds。原来那套在这两屏
+		// 画得出、按不动的根子就在那段换算上，已经反复修不干净了。
+		if (SimplePad.sync()) return;
 
 		if (muteFrames > 0)
 		{
